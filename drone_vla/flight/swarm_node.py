@@ -223,6 +223,13 @@ class SwarmManager(Node):
             self._set_state(SwarmState.PREFLIGHT)
         elif self.state == SwarmState.ARMED:
             self._set_state(SwarmState.IN_FLIGHT)
+        elif self.state in (SwarmState.LANDING, SwarmState.LANDED, SwarmState.IN_FLIGHT):
+            for d in self.drones:
+                if not d.is_armed:
+                    d.set_offboard_mode()
+                    d.arm(force=True)
+            self._armed_sent = False
+            self._set_state(SwarmState.PREFLIGHT)
 
     def command_land(self, drone_ids: list[int] | None = None):
         if drone_ids is None:
