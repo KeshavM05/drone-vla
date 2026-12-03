@@ -63,7 +63,10 @@ Respond with ONLY valid JSON (no markdown, no explanation):
 
 MissionCommand fields:
 - mission_type: area_search | perimeter_patrol | formation_flight | point_inspection | \
-relay_station | return_to_home | takeoff | land | loiter
+relay_station | return_to_home | takeoff | land | loiter | scene_analysis
+  scene_analysis: "what do you see?", "describe what's below", "analyze the scene", \
+"report what you see" — triggers camera frame analysis via Claude Vision. \
+Assign to the drone whose camera should be used (default: drone 1).
 - assignment: {"drone_ids": [int], "group_name": str|null}
 - search_polygon: [{"lat": float, "lon": float}, ...] — for area_search
 - perimeter_polygon: [{"lat": float, "lon": float}, ...] — for perimeter_patrol

@@ -41,6 +41,7 @@ class SwarmBridge:
         self._intent_parser = None
         self._camera = None
         self._detector = None
+        self._vision = None
         self._logs: list[dict] = []
         self._max_logs = 500
         self._ws_clients: set[WebSocket] = set()
@@ -57,6 +58,9 @@ class SwarmBridge:
 
     def set_detector(self, detector):
         self._detector = detector
+
+    def set_vision(self, vision):
+        self._vision = vision
 
     def set_intent_parser(self, parser):
         self._intent_parser = parser
@@ -168,6 +172,10 @@ class SwarmBridge:
             self.add_log("info", f"LOITER: drones {drone_ids} holding position", "executor")
             return {"type": "loiter", "drones": drone_ids}
 
+        if mt == MissionType.SCENE_ANALYSIS:
+            drone_id = (cmd.assignment.drone_ids or [1])[0]
+            return await self._run_scene_analysis(drone_id, cmd.raw_intent)
+
         try:
             mission = await self._executor.execute_command(cmd)
             if mission:
@@ -190,6 +198,31 @@ class SwarmBridge:
         except Exception as e:
             self.add_log("error", f"Execution failed: {e}", "executor")
             return {"type": mt.value, "error": str(e)}
+
+    async def _run_scene_analysis(self, drone_id: int, raw_intent: str) -> dict:
+        if not self._vision:
+            self.add_log("warning", "Vision analyzer not available", "cv")
+            return {"type": "scene_analysis", "error": "vision not available"}
+
+        frame = None
+        if self._camera:
+            frame = self._camera.get_frame(drone_id)
+        if not frame:
+            self.add_log("warning", f"No camera frame from drone {drone_id}", "cv")
+            return {"type": "scene_analysis", "error": "no camera frame"}
+
+        self.add_log("info", f"Analyzing scene from drone {drone_id} camera...", "cv")
+        try:
+            description = await self._vision.aanalyze_jpeg(frame)
+            self.add_log("info", f"VISION (drone {drone_id}): {description}", "cv")
+            return {
+                "type": "scene_analysis",
+                "drone_id": drone_id,
+                "description": description,
+            }
+        except Exception as e:
+            self.add_log("error", f"Vision analysis failed: {e}", "cv")
+            return {"type": "scene_analysis", "error": str(e)}
 
     def sync_fleet_telemetry(self):
         """Push SwarmManager telemetry into FleetManager state."""
@@ -277,6 +310,14 @@ async def startup():
         bridge.add_log("info", "NLP connected (Claude Haiku 4.5 via Bedrock)", "system")
     except Exception as e:
         bridge.add_log("warning", f"NLP init failed: {e}", "system")
+    if not bridge._vision:
+        try:
+            from drone_vla.cv.vision import VisionAnalyzer
+            cfg = LLMConfig()
+            bridge.set_vision(VisionAnalyzer(region=cfg.region, model_id=cfg.model_id))
+            bridge.add_log("info", "Claude Vision connected", "system")
+        except Exception as e:
+            bridge.add_log("warning", f"Vision init failed: {e}", "system")
     mode = "LIVE (PX4)" if bridge.is_live else "SIMULATED"
     bridge.add_log("info", f"Command Center online — {mode} mode", "system")
 

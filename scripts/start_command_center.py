@@ -118,6 +118,13 @@ def start_live_mode(config, num_drones=3, camera_topics=None):
         detector.start()
         bridge.set_detector(detector)
 
+    from drone_vla.cv.vision import VisionAnalyzer
+    vision = VisionAnalyzer(
+        region=config.llm.region,
+        model_id=config.llm.model_id,
+    )
+    bridge.set_vision(vision)
+
     def spin_ros2():
         rclpy.spin(swarm)
 
