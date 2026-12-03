@@ -20,7 +20,9 @@ Last updated: 2026-11-26 (Day 6, detection pipeline)
 - **CameraManager raw frames**: Added `get_raw_frame()` for detector input
 - **Config**: `DetectionConfig` model + `detection:` section in `default.yaml`
 - **Physical demo plan**: 2 drones, dynamic discovery, orange marker = detect + Claude Vision, blue marker = precision landing (PID servoing)
-- **Next**: Live test with Gazebo, Claude Vision integration, visual servoing, AWS GPU
+- **Claude Vision**: `drone_vla/cv/vision.py` — sends camera frame to Claude Bedrock, returns scene description. "What do you see?" triggers analysis via `scene_analysis` mission type
+- **GPU active**: NVIDIA RTX 2060 driver installed, PyTorch CUDA working. YOLO inference on GPU
+- **Next**: Live test detection + vision with Gazebo camera. Visual servoing for precision landing
 
 ### Day 5 (2026-11-25)
 - **SAR village Gazebo world**: Custom world with buildings, vehicles, containers, trees, SAR targets, landing pad — all SDF primitives (no Fuel downloads)
