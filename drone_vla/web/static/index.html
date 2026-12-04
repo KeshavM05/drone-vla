@@ -89,7 +89,7 @@ globalThis.tailwind.config = {
   <style>
     .material-symbols-outlined { display:inline-block; width:1em; height:1em; line-height:1!important; overflow:hidden; white-space:nowrap; direction:ltr; vertical-align:middle; }
     @media (min-width:1024px) {
-      #workspace-grid { grid-template-columns: var(--left-col,300px) 10px minmax(0,1fr) 10px var(--right-col,380px); }
+      #workspace-grid { grid-template-columns: var(--left-col,280px) 10px minmax(0,1fr) 10px var(--right-col,440px); }
     }
     ::-webkit-scrollbar { width:4px; }
     ::-webkit-scrollbar-track { background:transparent; }
@@ -198,7 +198,7 @@ globalThis.tailwind.config = {
       <section aria-label="Tactical map and command dock" class="flex flex-col gap-gutter-md h-full min-w-0 min-h-0 overflow-hidden">
 
         <!-- Tactical Map -->
-        <div class="flex-1 min-h-0 rounded-md bg-dark-surface-container border border-dark-outline-variant overflow-hidden flex flex-col">
+        <div class="shrink rounded-md bg-dark-surface-container border border-dark-outline-variant overflow-hidden flex flex-col" style="flex:0 1 45%">
           <div class="shrink-0 px-gutter-md py-gutter-sm border-b border-dark-outline-variant flex items-center justify-between gap-gutter-sm">
             <div class="flex items-center gap-gutter-sm">
               <span class="material-symbols-outlined text-title-md text-dark-primary">map</span>
@@ -210,23 +210,23 @@ globalThis.tailwind.config = {
             </div>
           </div>
           <div class="relative w-full flex-1 min-h-0 bg-dark-surface-container-lowest">
-            <svg id="tactical-map" viewBox="0 0 800 550" class="w-full h-full block">
+            <svg id="tactical-map" viewBox="0 0 1000 400" class="w-full h-full block" preserveAspectRatio="xMidYMid meet">
               <defs>
                 <pattern id="tac-grid" width="40" height="40" patternUnits="userSpaceOnUse">
                   <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#1C202B" stroke-width="1"/>
                 </pattern>
               </defs>
-              <rect width="800" height="550" fill="url(#tac-grid)"/>
+              <rect width="1000" height="400" fill="url(#tac-grid)"/>
               <!-- Decorative contour lines -->
-              <path d="M 0 420 Q 180 370 360 410 T 800 340" fill="none" stroke="#232736" stroke-width="2"/>
-              <path d="M 0 180 Q 220 120 440 170 T 800 110" fill="none" stroke="#232736" stroke-width="1.5"/>
-              <path d="M 90 550 Q 240 430 430 330 T 760 80" fill="none" stroke="#2D3245" stroke-width="6" stroke-dasharray="12 6" opacity="0.55"/>
+              <path d="M 0 320 Q 220 270 450 310 T 1000 240" fill="none" stroke="#232736" stroke-width="2"/>
+              <path d="M 0 130 Q 280 80 550 120 T 1000 80" fill="none" stroke="#232736" stroke-width="1.5"/>
+              <path d="M 90 400 Q 300 300 540 240 T 950 60" fill="none" stroke="#2D3245" stroke-width="6" stroke-dasharray="12 6" opacity="0.55"/>
               <!-- Axes crosshair -->
-              <line x1="400" y1="0" x2="400" y2="550" stroke="#1E293B" stroke-width="1" opacity="0.4"/>
-              <line x1="0" y1="275" x2="800" y2="275" stroke="#1E293B" stroke-width="1" opacity="0.4"/>
-              <text x="406" y="268" fill="#475569" font-family="Fira Code,monospace" font-size="10">0,0</text>
-              <text x="406" y="14" fill="#475569" font-family="Fira Code,monospace" font-size="10">N</text>
-              <text x="786" y="268" fill="#475569" font-family="Fira Code,monospace" font-size="10" text-anchor="end">E</text>
+              <line x1="500" y1="0" x2="500" y2="400" stroke="#1E293B" stroke-width="1" opacity="0.4"/>
+              <line x1="0" y1="200" x2="1000" y2="200" stroke="#1E293B" stroke-width="1" opacity="0.4"/>
+              <text x="506" y="193" fill="#475569" font-family="Fira Code,monospace" font-size="10">0,0</text>
+              <text x="506" y="14" fill="#475569" font-family="Fira Code,monospace" font-size="10">N</text>
+              <text x="986" y="193" fill="#475569" font-family="Fira Code,monospace" font-size="10" text-anchor="end">E</text>
               <!-- Dynamic elements inserted by JS -->
               <g id="map-alerts"></g>
               <g id="map-drones"></g>
@@ -235,7 +235,7 @@ globalThis.tailwind.config = {
         </div>
 
         <!-- NL Command Console -->
-        <article class="shrink-0 max-h-[210px] rounded-md bg-dark-surface-container border border-dark-outline-variant p-gutter-sm flex flex-col justify-between gap-gutter-xs">
+        <article class="flex-1 min-h-[180px] rounded-md bg-dark-surface-container border border-dark-outline-variant p-gutter-sm flex flex-col justify-between gap-gutter-xs">
           <header class="flex items-center justify-between gap-gutter-sm">
             <div class="flex items-center gap-gutter-sm">
               <span class="material-symbols-outlined text-title-md text-dark-primary">forum</span>
@@ -343,7 +343,7 @@ globalThis.tailwind.config = {
 (function() {
   const NAMES = ['Alpha','Bravo','Charlie','Delta','Echo'];
   const COLORS = ['#3B82F6','#F59E0B','#22C55E','#A855F7','#EF4444'];
-  const MAP_CX = 400, MAP_CY = 275, MAP_SCALE = 4;
+  const MAP_CX = 500, MAP_CY = 200, MAP_SCALE = 4;
   const SWARM_STEPS = ['initializing','armed','in_flight','landing','landed'];
   const STEP_ORDER = { disconnected:0, initializing:0, connecting:0, armed:1, in_flight:2, landing:3, landed:4 };
 
@@ -605,7 +605,7 @@ globalThis.tailwind.config = {
     var rawParam = yoloOn ? '' : '?raw=true';
 
     var html = '<article class="col-span-2 rounded-md bg-dark-surface-container border border-dark-outline-variant overflow-hidden">' +
-      '<div class="relative cam-feed" style="height:clamp(120px,22vh,260px)">' +
+      '<div class="relative cam-feed" style="height:clamp(140px,26vh,300px)">' +
         '<img data-cam-id="' + spotId + '" src="/camera/' + spotId + rawParam + '" alt="Drone ' + spotId + ' camera">' +
         '<div class="absolute top-gutter-sm left-gutter-sm right-gutter-sm flex items-center justify-between gap-gutter-xs">' +
           '<span class="font-mono text-mono-sm bg-dark-surface-container text-dark-on-surface px-gutter-sm py-gutter-xs rounded-sm">DRONE-0' + spotId + ' · SPOTLIGHT</span>' +
@@ -616,7 +616,7 @@ globalThis.tailwind.config = {
 
     others.forEach(function(id) {
       html += '<article class="rounded-md bg-dark-surface-container border border-dark-outline-variant overflow-hidden cursor-pointer" onclick="window._sel(' + id + ')">' +
-        '<div class="relative cam-feed" style="height:clamp(60px,10vh,120px)">' +
+        '<div class="relative cam-feed" style="height:clamp(70px,12vh,140px)">' +
           '<img data-cam-id="' + id + '" src="/camera/' + id + rawParam + '" alt="Drone ' + id + ' camera">' +
           '<div class="absolute top-gutter-xs left-gutter-xs right-gutter-xs flex items-center justify-between gap-gutter-xs">' +
             '<span class="font-mono text-mono-sm bg-dark-surface-container text-dark-on-surface px-gutter-xs py-gutter-xs rounded-sm">D' + id + ' · click to spotlight</span>' +
@@ -832,7 +832,7 @@ globalThis.tailwind.config = {
         var rect = grid.getBoundingClientRect();
         function onMove(ev) {
           if (side === 'left') grid.style.setProperty('--left-col', Math.min(440,Math.max(240,ev.clientX-rect.left-24))+'px');
-          else grid.style.setProperty('--right-col', Math.min(540,Math.max(320,rect.right-ev.clientX-24))+'px');
+          else grid.style.setProperty('--right-col', Math.min(600,Math.max(360,rect.right-ev.clientX-24))+'px');
         }
         function onUp() { window.removeEventListener('pointermove',onMove); window.removeEventListener('pointerup',onUp); }
         window.addEventListener('pointermove',onMove);
