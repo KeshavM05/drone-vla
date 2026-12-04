@@ -101,10 +101,10 @@ globalThis.tailwind.config = {
   </style>
 </head>
 <body class="bg-dark-surface text-dark-on-surface font-body antialiased selection:bg-dark-primary selection:text-dark-on-primary">
-  <div class="min-h-screen flex flex-col bg-dark-surface">
+  <div class="h-screen flex flex-col bg-dark-surface overflow-hidden">
 
     <!-- ===== TOP COMMAND BAR ===== -->
-    <header class="bg-dark-surface-container border-b border-dark-outline-variant px-gutter-md sm:px-gutter-lg lg:px-gutter-xl py-gutter-md">
+    <header class="shrink-0 bg-dark-surface-container border-b border-dark-outline-variant px-gutter-md sm:px-gutter-lg lg:px-gutter-xl py-gutter-sm">
       <div class="w-full mx-auto flex flex-wrap items-center justify-between gap-gutter-md lg:gap-gutter-lg">
         <div class="flex items-center gap-gutter-md">
           <div class="w-9 h-9 rounded bg-dark-primary text-dark-on-primary flex items-center justify-center shrink-0">
@@ -163,18 +163,18 @@ globalThis.tailwind.config = {
     </header>
 
     <!-- ===== MAIN 3-COLUMN WORKSPACE ===== -->
-    <main id="workspace-grid" class="w-full flex-1 grid grid-cols-1 gap-gutter-md lg:gap-0 p-gutter-md sm:p-gutter-lg lg:px-gutter-xl lg:py-gutter-lg items-stretch">
+    <main id="workspace-grid" class="w-full flex-1 min-h-0 grid grid-cols-1 gap-gutter-sm lg:gap-0 p-gutter-sm sm:p-gutter-md lg:px-gutter-lg lg:py-gutter-sm items-stretch overflow-hidden">
 
       <!-- LEFT RAIL: Fleet Telemetry -->
-      <aside aria-label="Swarm fleet telemetry" class="flex flex-col gap-gutter-md h-full min-w-0">
+      <aside aria-label="Swarm fleet telemetry" class="flex flex-col gap-gutter-md h-full min-w-0 min-h-0 overflow-hidden">
         <div class="flex items-center justify-between px-gutter-xs">
           <h2 class="font-title text-title-sm text-dark-on-surface-variant">Swarm Units (<span id="left-drone-count">0</span>)</h2>
           <span id="left-armed-count" class="font-mono text-mono-sm text-dark-primary tabular-nums">0/0 ARMED</span>
         </div>
-        <div id="drone-cards" class="flex flex-col gap-gutter-md overflow-y-auto"></div>
+        <div id="drone-cards" class="flex flex-col gap-gutter-md overflow-y-auto flex-1 min-h-0"></div>
 
         <!-- Collision Avoidance Matrix -->
-        <article class="flex-1 rounded-md bg-dark-surface-container border border-dark-outline-variant p-gutter-md flex flex-col justify-between gap-gutter-sm">
+        <article class="shrink-0 rounded-md bg-dark-surface-container border border-dark-outline-variant p-gutter-md flex flex-col justify-between gap-gutter-sm">
           <header class="flex items-center justify-between gap-gutter-sm">
             <h3 class="font-title text-title-sm text-dark-on-surface">Collision Avoidance</h3>
             <span id="ca-status" class="font-mono text-mono-sm text-success">AUTO-SEP ON</span>
@@ -195,11 +195,11 @@ globalThis.tailwind.config = {
       </div>
 
       <!-- CENTER: Tactical Map + NL Console -->
-      <section aria-label="Tactical map and command dock" class="flex flex-col gap-gutter-md h-full min-w-0">
+      <section aria-label="Tactical map and command dock" class="flex flex-col gap-gutter-md h-full min-w-0 min-h-0 overflow-hidden">
 
         <!-- Tactical Map -->
-        <div class="rounded-md bg-dark-surface-container border border-dark-outline-variant overflow-hidden flex flex-col">
-          <div class="px-gutter-md py-gutter-sm border-b border-dark-outline-variant flex items-center justify-between gap-gutter-sm">
+        <div class="flex-1 min-h-0 rounded-md bg-dark-surface-container border border-dark-outline-variant overflow-hidden flex flex-col">
+          <div class="shrink-0 px-gutter-md py-gutter-sm border-b border-dark-outline-variant flex items-center justify-between gap-gutter-sm">
             <div class="flex items-center gap-gutter-sm">
               <span class="material-symbols-outlined text-title-md text-dark-primary">map</span>
               <h2 class="font-title text-title-sm text-dark-on-surface">Tactical SAR Mission Map</h2>
@@ -209,7 +209,7 @@ globalThis.tailwind.config = {
               <span class="font-mono text-mono-sm text-dark-on-surface-variant tabular-nums">SCALE 4px/m</span>
             </div>
           </div>
-          <div class="relative w-full aspect-[16/11] bg-dark-surface-container-lowest">
+          <div class="relative w-full flex-1 min-h-0 bg-dark-surface-container-lowest">
             <svg id="tactical-map" viewBox="0 0 800 550" class="w-full h-full block">
               <defs>
                 <pattern id="tac-grid" width="40" height="40" patternUnits="userSpaceOnUse">
@@ -235,7 +235,7 @@ globalThis.tailwind.config = {
         </div>
 
         <!-- NL Command Console -->
-        <article class="flex-1 rounded-md bg-dark-surface-container border border-dark-outline-variant p-gutter-lg flex flex-col justify-between gap-gutter-md">
+        <article class="shrink-0 max-h-[210px] rounded-md bg-dark-surface-container border border-dark-outline-variant p-gutter-sm flex flex-col justify-between gap-gutter-xs">
           <header class="flex items-center justify-between gap-gutter-sm">
             <div class="flex items-center gap-gutter-sm">
               <span class="material-symbols-outlined text-title-md text-dark-primary">forum</span>
@@ -246,7 +246,7 @@ globalThis.tailwind.config = {
             </span>
           </header>
 
-          <div id="nl-thread" class="flex-1 flex flex-col justify-start gap-gutter-sm bg-dark-surface-container-low border border-dark-outline-variant rounded p-gutter-md overflow-y-auto min-h-[80px]">
+          <div id="nl-thread" class="flex-1 flex flex-col justify-start gap-gutter-xs bg-dark-surface-container-low border border-dark-outline-variant rounded p-gutter-sm overflow-y-auto min-h-[40px]">
             <div class="font-mono text-mono-sm text-dark-on-surface-variant text-center py-gutter-md">
               Speak or type a command to begin...
             </div>
@@ -290,7 +290,7 @@ globalThis.tailwind.config = {
       </div>
 
       <!-- RIGHT RAIL: Camera + Vision + Logs -->
-      <aside aria-label="Camera feeds and system logs" class="flex flex-col gap-gutter-md h-full min-w-0">
+      <aside aria-label="Camera feeds and system logs" class="flex flex-col gap-gutter-md h-full min-w-0 min-h-0 overflow-hidden">
         <div class="flex items-center justify-between px-gutter-xs">
           <h2 class="font-title text-title-sm text-dark-on-surface-variant">Live MJPEG + YOLO Feeds</h2>
           <button id="btn-yolo" type="button" class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-sm bg-dark-primary text-dark-on-primary">
@@ -298,7 +298,7 @@ globalThis.tailwind.config = {
           </button>
         </div>
 
-        <div id="camera-wall" class="grid grid-cols-2 gap-gutter-sm">
+        <div id="camera-wall" class="grid grid-cols-2 gap-gutter-sm shrink-0">
           <div class="col-span-2 rounded-md bg-dark-surface-container border border-dark-outline-variant overflow-hidden">
             <div class="relative aspect-video cam-feed">
               <div class="flex items-center justify-center h-full font-mono text-mono-sm text-dark-on-surface-variant">
@@ -309,7 +309,7 @@ globalThis.tailwind.config = {
         </div>
 
         <!-- Claude Vision Analysis -->
-        <article class="rounded-md bg-dark-surface-container border border-dark-outline-variant p-gutter-md flex flex-col gap-gutter-sm">
+        <article class="shrink-0 rounded-md bg-dark-surface-container border border-dark-outline-variant p-gutter-md flex flex-col gap-gutter-sm">
           <header class="flex items-center justify-between gap-gutter-sm">
             <div class="flex items-center gap-gutter-xs">
               <span class="material-symbols-outlined text-title-md text-dark-primary">visibility</span>
@@ -325,7 +325,7 @@ globalThis.tailwind.config = {
         </article>
 
         <!-- System Logs -->
-        <article class="flex-1 rounded-md bg-dark-surface-container border border-dark-outline-variant overflow-hidden flex flex-col">
+        <article class="flex-1 min-h-0 rounded-md bg-dark-surface-container border border-dark-outline-variant overflow-hidden flex flex-col">
           <button id="btn-logs" type="button" aria-expanded="true" class="w-full px-gutter-md py-gutter-sm bg-dark-surface-container-low border-b border-dark-outline-variant flex items-center justify-between gap-gutter-sm">
             <div class="flex items-center gap-gutter-xs">
               <span class="material-symbols-outlined text-title-sm text-dark-on-surface-variant">terminal</span>
@@ -596,32 +596,31 @@ globalThis.tailwind.config = {
     var c = document.getElementById('camera-wall');
     if (activeCameras.length === 0) {
       c.innerHTML = '<div class="col-span-2 rounded-md bg-dark-surface-container border border-dark-outline-variant overflow-hidden">' +
-        '<div class="relative aspect-video cam-feed"><div class="flex items-center justify-center h-full font-mono text-mono-sm text-dark-on-surface-variant">Waiting for camera feeds...</div></div></div>';
+        '<div class="relative h-32 cam-feed"><div class="flex items-center justify-center h-full font-mono text-mono-sm text-dark-on-surface-variant">Waiting for camera feeds...</div></div></div>';
       return;
     }
 
-    // Spotlight = selected drone if it has a camera, else first camera
     var spotId = activeCameras.indexOf(selectedDrone) >= 0 ? selectedDrone : activeCameras[0];
     var others = activeCameras.filter(function(id){return id !== spotId});
     var rawParam = yoloOn ? '' : '?raw=true';
 
     var html = '<article class="col-span-2 rounded-md bg-dark-surface-container border border-dark-outline-variant overflow-hidden">' +
-      '<div class="relative aspect-video cam-feed">' +
-        '<img src="/camera/' + spotId + rawParam + '" alt="Drone ' + spotId + ' camera">' +
+      '<div class="relative cam-feed" style="height:clamp(120px,22vh,260px)">' +
+        '<img data-cam-id="' + spotId + '" src="/camera/' + spotId + rawParam + '" alt="Drone ' + spotId + ' camera">' +
         '<div class="absolute top-gutter-sm left-gutter-sm right-gutter-sm flex items-center justify-between gap-gutter-xs">' +
-          '<span class="font-mono text-mono-sm bg-dark-surface-container text-dark-on-surface px-gutter-sm py-gutter-xs rounded-sm">DRONE-0' + spotId + ' · /camera/' + spotId + '</span>' +
+          '<span class="font-mono text-mono-sm bg-dark-surface-container text-dark-on-surface px-gutter-sm py-gutter-xs rounded-sm">DRONE-0' + spotId + ' · SPOTLIGHT</span>' +
           '<button type="button" onclick="window._askVision(' + spotId + ')" class="px-gutter-sm py-gutter-xs rounded-sm bg-dark-primary text-dark-on-primary hover:bg-dark-primary-container transition-colors duration-state-change">' +
             '<span class="font-label text-label-sm">Ask Vision</span></button>' +
         '</div>' +
       '</div></article>';
 
     others.forEach(function(id) {
-      html += '<article class="rounded-md bg-dark-surface-container border border-dark-outline-variant overflow-hidden">' +
-        '<div class="relative aspect-video cam-feed">' +
-          '<img src="/camera/' + id + rawParam + '" alt="Drone ' + id + ' camera">' +
+      html += '<article class="rounded-md bg-dark-surface-container border border-dark-outline-variant overflow-hidden cursor-pointer" onclick="window._sel(' + id + ')">' +
+        '<div class="relative cam-feed" style="height:clamp(60px,10vh,120px)">' +
+          '<img data-cam-id="' + id + '" src="/camera/' + id + rawParam + '" alt="Drone ' + id + ' camera">' +
           '<div class="absolute top-gutter-xs left-gutter-xs right-gutter-xs flex items-center justify-between gap-gutter-xs">' +
-            '<span class="font-mono text-mono-sm bg-dark-surface-container text-dark-on-surface px-gutter-xs py-gutter-xs rounded-sm">D' + id + '</span>' +
-            '<button type="button" onclick="window._askVision(' + id + ')" class="px-gutter-xs py-gutter-xs rounded-sm bg-dark-primary text-dark-on-primary">' +
+            '<span class="font-mono text-mono-sm bg-dark-surface-container text-dark-on-surface px-gutter-xs py-gutter-xs rounded-sm">D' + id + ' · click to spotlight</span>' +
+            '<button type="button" onclick="event.stopPropagation();window._askVision(' + id + ')" class="px-gutter-xs py-gutter-xs rounded-sm bg-dark-primary text-dark-on-primary">' +
               '<span class="font-label text-label-sm">Vision</span></button>' +
           '</div>' +
         '</div></article>';
@@ -771,11 +770,14 @@ globalThis.tailwind.config = {
     sendCommand('Return all drones to home immediately');
   });
 
-  // YOLO toggle
+  // YOLO toggle — update src on existing imgs, don't rebuild DOM
   document.getElementById('btn-yolo').addEventListener('click', function() {
     yoloOn = !yoloOn;
     this.querySelector('span').textContent = 'YOLO: ' + (yoloOn ? 'ON' : 'OFF');
-    renderCameraWall();
+    document.querySelectorAll('#camera-wall img[data-cam-id]').forEach(function(img) {
+      var id = img.getAttribute('data-cam-id');
+      img.src = '/camera/' + id + (yoloOn ? '' : '?raw=true');
+    });
   });
 
   // Log toggle
