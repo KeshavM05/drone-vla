@@ -117,6 +117,7 @@ def start_live_mode(config, num_drones=3, camera_topics=None):
         )
         detector.start()
         bridge.set_detector(detector)
+        swarm.set_detector(detector)
 
     from drone_vla.cv.vision import VisionAnalyzer
     vision = VisionAnalyzer(

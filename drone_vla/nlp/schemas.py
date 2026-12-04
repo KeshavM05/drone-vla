@@ -20,6 +20,7 @@ class MissionType(str, Enum):
     LOITER = "loiter"
     SCENE_ANALYSIS = "scene_analysis"
     SET_HEADING = "set_heading"
+    PRECISION_LAND = "precision_land"
 
 
 class FormationType(str, Enum):
@@ -85,6 +86,7 @@ class MissionCommand(BaseModel):
 
     sensor_mode: Optional[SensorMode] = None
     target_classes: Optional[list[str]] = None
+    target_color: Optional[str] = Field(default=None, description="Marker color for precision_land (blue, orange, red, yellow)")
     overlap_pct: Optional[float] = Field(default=None, ge=0.0, le=100.0)
 
     duration_s: Optional[float] = Field(default=None, ge=0.0)

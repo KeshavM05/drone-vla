@@ -63,7 +63,7 @@ Respond with ONLY valid JSON (no markdown, no explanation):
 
 MissionCommand fields:
 - mission_type: area_search | perimeter_patrol | formation_flight | point_inspection | \
-relay_station | return_to_home | takeoff | land | loiter | scene_analysis | set_heading
+relay_station | return_to_home | takeoff | land | loiter | scene_analysis | set_heading | precision_land
   scene_analysis: "what do you see?", "describe what's below", "analyze the scene", \
 "report what you see" — triggers camera frame analysis via Claude Vision. \
 Assign to the drone whose camera should be used (default: drone 1).
@@ -72,6 +72,10 @@ Assign to the drone whose camera should be used (default: drone 1).
 Use heading_deg for the target heading (0=N, 90=E, 180=S, 270=W). \
 For relative rotation ("rotate 90 degrees right"), compute absolute heading from current state if available, \
 otherwise set heading_deg to the rotation amount and add "relative" in raw_intent.
+  precision_land: "land on the blue marker", "precision land on the helipad", \
+"land on the orange marker", "land precisely on the target" — vision-guided precision \
+landing on a colored marker. Set target_color to the marker color (blue, orange, red, yellow). \
+Default color is blue. Assign to the drone that should land.
 - assignment: {"drone_ids": [int], "group_name": str|null}
 - search_polygon: [{"lat": float, "lon": float}, ...] — for area_search
 - perimeter_polygon: [{"lat": float, "lon": float}, ...] — for perimeter_patrol
@@ -83,6 +87,7 @@ otherwise set heading_deg to the rotation amount and add "relative" in raw_inten
 - spacing_m, heading_deg, orbit_radius_m, direction (clockwise/counterclockwise)
 - sensor_mode: rgb | thermal | thermal_rgb_fused | multispectral
 - target_classes: [str] — object types to detect
+- target_color: str — marker color for precision_land (blue|orange|red|yellow, default blue)
 - contingency: auto_rth | loiter_in_place | land_immediately | continue_mission
 - raw_intent: the original text fragment this command was parsed from\
 """

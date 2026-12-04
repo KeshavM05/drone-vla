@@ -21,6 +21,7 @@ from rclpy.node import Node
 from drone_vla.flight.px4_drone import PX4Drone
 from drone_vla.flight.collision_avoidance import CAConfig, CollisionAvoidance
 from drone_vla.flight.geo import gps_to_ned
+from drone_vla.cv.visual_servo import VisualServo
 
 logger = logging.getLogger(__name__)
 
@@ -76,6 +77,8 @@ class SwarmManager(Node):
         self._state_start = time.time()
         self._tasks: dict[int, DroneTask] = {}
         self._hold_yaw: dict[int, float] = {}
+        self._visual_servos: dict[int, VisualServo] = {}
+        self._detector = None
         self._tick_count = 0
         self._armed_sent = False
         self.home_lat = home_lat
@@ -167,6 +170,21 @@ class SwarmManager(Node):
 
     def _handle_in_flight(self):
         for d in self.drones:
+            servo = self._visual_servos.get(d.id)
+            if servo and servo.active and self._detector:
+                dets = self._detector.get_detections(d.id)
+                result = servo.tick(dets, d.pos, d.pos.heading_rad, d.altitude_agl)
+                if result is None:
+                    del self._visual_servos[d.id]
+                    self.get_logger().info(f"Drone {d.id}: visual servo aborted (marker lost)")
+                elif result.should_land:
+                    del self._visual_servos[d.id]
+                    d.command_land()
+                    self.get_logger().info(f"Drone {d.id}: precision landing — touchdown")
+                else:
+                    d.publish_trajectory(result.target_x, result.target_y, result.target_z)
+                continue
+
             task = self._tasks.get(d.id)
             if task and not task.complete:
                 target = task.current_target
@@ -260,6 +278,21 @@ class SwarmManager(Node):
             f"Drone {drone_id}: yaw to {heading_deg:.0f}° (NED {math.degrees(ned_yaw):.0f}°)"
         )
 
+    def set_detector(self, detector):
+        self._detector = detector
+
+    def command_precision_land(self, drone_id: int, target_color: str = "blue"):
+        drone = next((d for d in self.drones if d.id == drone_id), None)
+        if not drone:
+            return
+        servo = VisualServo(target_color=target_color)
+        servo.start()
+        self._visual_servos[drone_id] = servo
+        self._tasks.pop(drone_id, None)
+        self.get_logger().info(
+            f"Drone {drone_id}: precision land on {target_color} marker"
+        )
+
     def command_hold(self):
         for d in self.drones:
             if d.pos.valid:
@@ -287,6 +320,7 @@ class SwarmManager(Node):
                 "assigned_alt_m": -self.ca.assigned_altitude_ned(d.id),
                 "task_active": task is not None and not task.complete if task else False,
                 "task_wp": f"{task.current_index}/{len(task.waypoints)}" if task else "—",
+                "precision_land": d.id in self._visual_servos and self._visual_servos[d.id].active,
             })
         return result
 

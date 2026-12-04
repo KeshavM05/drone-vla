@@ -180,6 +180,13 @@ class SwarmBridge:
             self.add_log("info", f"SET_HEADING: drones {drone_ids} → {heading:.0f}°", "executor")
             return {"type": "set_heading", "drones": drone_ids, "heading_deg": heading}
 
+        if mt == MissionType.PRECISION_LAND:
+            drone_id = (cmd.assignment.drone_ids or [1])[0]
+            color = cmd.target_color or "blue"
+            self._swarm.command_precision_land(drone_id, color)
+            self.add_log("info", f"PRECISION_LAND: drone {drone_id} → {color} marker", "executor")
+            return {"type": "precision_land", "drone_id": drone_id, "target_color": color}
+
         if mt == MissionType.SCENE_ANALYSIS:
             drone_id = (cmd.assignment.drone_ids or [1])[0]
             return await self._run_scene_analysis(drone_id, cmd.raw_intent)
