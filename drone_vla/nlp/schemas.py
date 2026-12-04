@@ -79,7 +79,7 @@ class MissionCommand(BaseModel):
     spacing_m: Optional[float] = Field(default=None, ge=1.0, le=100.0)
     heading_deg: Optional[float] = Field(default=None, ge=0.0, le=360.0)
 
-    orbit_radius_m: Optional[float] = Field(default=None, ge=5.0, le=500.0)
+    orbit_radius_m: Optional[float] = Field(default=None, ge=0.0, le=500.0)
     direction: Optional[str] = Field(default=None, pattern="^(clockwise|counterclockwise)$")
 
     sensor_mode: Optional[SensorMode] = None

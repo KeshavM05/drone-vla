@@ -54,9 +54,9 @@ echo "  PID: ${PIDS[-1]}"
 echo "Waiting 30s for Gazebo + first drone + world..."
 sleep 30
 
-# Derive Gazebo model names — drone 1 gets camera, others use lightweight x500
+# Derive Gazebo model names — all drones get camera model
 GZ_MODEL_BASE="${PX4_MODEL#gz_}"
-GZ_MODEL_LIGHT="x500"
+GZ_MODEL_LIGHT="${GZ_MODEL_BASE}"
 
 for i in $(seq 2 "$NUM_DRONES"); do
     POSE_Y=$(( (i - 1) * 3 ))
