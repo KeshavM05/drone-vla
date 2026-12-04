@@ -8,6 +8,17 @@ tags:
 ---
 # Daily Log
 
+## Dec 4, 2026 - Day 7
+
+**Plan:** Integrate AegisSwarm Stitch UI redesign into Command Center
+**Actual:** Replaced the basic canvas-based Command Center UI with a polished 3-column operator workspace built from the user's Stitch design. Left rail: dynamic drone fleet cards with live telemetry (ALT/SPD/HDG, GPS, waypoint progress), collision avoidance matrix. Center: SVG tactical map with drone markers, heading arrows, avoidance rings, and proximity vectors; NL command console with conversation history, quick command chips, voice input. Right rail: MJPEG camera wall with spotlight + secondary feeds and Ask Vision buttons, Claude Vision analysis card, collapsible system logs. All data streams live via WebSocket. Added `raw` query param to camera endpoint so YOLO toggle switches between annotated and raw frames. Also removed unsafe re-arm logic from takeoff command (was re-arming in LANDING/LANDED/IN_FLIGHT states).
+**Blocked by:** Nothing
+**Decision:** Keep the Stitch visual design (Tailwind + Material Symbols + Syne/Inter/Fira Code fonts) loaded from CDN -- fine for demo, would need bundling for production. Drone count is dynamic from telemetry, so UI adapts to 2 or 3 drones automatically.
+**Next:** Live test detection + vision with Gazebo camera feeds. Visual servoing / precision landing. Demo scenario polish.
+**Hours:** 1.5h
+
+---
+
 ## Nov 26, 2026 - Day 6
 
 **Plan:** Build YOLO detection pipeline, plan physical demo scenario

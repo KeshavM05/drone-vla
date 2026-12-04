@@ -12,6 +12,15 @@ Last updated: 2026-11-26 (Day 6, detection pipeline)
 
 ## Recent Changes
 
+### Dec 4 - Day 7: Command Center UI Redesign
+- Replaced basic canvas UI with AegisSwarm 3-column operator workspace (Stitch design)
+- Left rail: fleet telemetry cards, collision avoidance matrix
+- Center: SVG tactical map with live drone markers, NL console with conversation history
+- Right rail: MJPEG camera wall with Ask Vision, Claude Vision card, system logs
+- All data live via WebSocket, drone count dynamic from telemetry
+- Added raw query param to camera endpoint for YOLO toggle
+- Removed unsafe re-arm logic from takeoff command
+
 ### Day 6 (2026-11-26)
 - **YOLO detection pipeline**: `drone_vla/cv/detector.py` — YOLOv8n for COCO objects + HSV color filtering for SAR markers (orange/red/yellow/blue)
 - **Annotated camera stream**: `/camera/{id}` auto-serves frames with bounding boxes when detection is active
