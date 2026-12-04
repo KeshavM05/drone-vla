@@ -1,847 +1,849 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Drone VLA — Command Center</title>
-<style>
-:root {
-  --bg: #0a0e17;
-  --panel: #111827;
-  --border: #1e293b;
-  --text: #e2e8f0;
-  --muted: #64748b;
-  --accent: #3b82f6;
-  --green: #22c55e;
-  --yellow: #eab308;
-  --red: #ef4444;
-  --orange: #f97316;
-}
-
-* { margin: 0; padding: 0; box-sizing: border-box; }
-
-body {
-  background: var(--bg);
-  color: var(--text);
-  font-family: 'JetBrains Mono', 'Fira Code', 'SF Mono', monospace;
-  font-size: 13px;
-  height: 100vh;
-  overflow: hidden;
-}
-
-.grid {
-  display: grid;
-  grid-template-columns: 280px 1fr 320px;
-  grid-template-rows: 48px 1fr 140px;
-  height: 100vh;
-  gap: 1px;
-  background: var(--border);
-}
-
-/* Header */
-.header {
-  grid-column: 1 / -1;
-  background: var(--panel);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0 16px;
-}
-
-.header h1 {
-  font-size: 15px;
-  font-weight: 600;
-  letter-spacing: 1px;
-  text-transform: uppercase;
-}
-
-.header h1 span { color: var(--accent); }
-
-.status-bar {
-  display: flex;
-  gap: 20px;
-  font-size: 12px;
-  color: var(--muted);
-}
-
-.status-bar .live {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.status-dot {
-  width: 8px; height: 8px;
-  border-radius: 50%;
-  background: var(--green);
-  animation: pulse 2s infinite;
-}
-
-.status-dot.disconnected { background: var(--red); animation: none; }
-
-@keyframes pulse {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.4; }
-}
-
-/* Drone panel */
-.drone-panel {
-  background: var(--panel);
-  overflow-y: auto;
-  padding: 8px;
-}
-
-.panel-title {
-  font-size: 11px;
-  text-transform: uppercase;
-  letter-spacing: 1px;
-  color: var(--muted);
-  padding: 4px 8px 8px;
-  border-bottom: 1px solid var(--border);
-  margin-bottom: 8px;
-}
-
-.drone-card {
-  background: var(--bg);
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  padding: 10px 12px;
-  margin-bottom: 8px;
-  cursor: pointer;
-  transition: border-color 0.2s;
-}
-
-.drone-card:hover, .drone-card.active {
-  border-color: var(--accent);
-}
-
-.drone-card-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 6px;
-}
-
-.drone-id {
-  font-weight: 700;
-  font-size: 14px;
-}
-
-.drone-status {
-  font-size: 10px;
-  text-transform: uppercase;
-  padding: 2px 6px;
-  border-radius: 3px;
-  font-weight: 600;
-}
-
-.drone-status.armed { background: rgba(34, 197, 94, 0.2); color: var(--green); }
-.drone-status.flying { background: rgba(59, 130, 246, 0.2); color: var(--accent); }
-.drone-status.alert { background: rgba(239, 68, 68, 0.2); color: var(--red); }
-.drone-status.offline { background: rgba(100, 116, 139, 0.2); color: var(--muted); }
-
-.drone-stats {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 4px;
-  font-size: 11px;
-}
-
-.stat { color: var(--muted); }
-.stat b { color: var(--text); font-weight: 500; }
-
-/* Main view */
-.main-view {
-  background: var(--bg);
-  position: relative;
-  overflow: hidden;
-}
-
-.map-canvas {
-  width: 100%;
-  height: 100%;
-}
-
-.map-overlay {
-  position: absolute;
-  bottom: 12px;
-  left: 12px;
-  font-size: 11px;
-  color: var(--muted);
-  background: rgba(10, 14, 23, 0.8);
-  padding: 4px 8px;
-  border-radius: 4px;
-}
-
-/* Right panel (logs + alerts) */
-.right-panel {
-  background: var(--panel);
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-}
-
-.alerts-section {
-  padding: 8px;
-  border-bottom: 1px solid var(--border);
-  max-height: 120px;
-  overflow-y: auto;
-}
-
-.alert-item {
-  font-size: 11px;
-  padding: 4px 6px;
-  margin-bottom: 2px;
-  border-radius: 3px;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.alert-item.critical { background: rgba(239, 68, 68, 0.1); color: var(--red); }
-.alert-item.warning { background: rgba(234, 179, 8, 0.1); color: var(--yellow); }
-
-.logs-section {
-  flex: 1;
-  overflow-y: auto;
-  padding: 8px;
-}
-
-.log-entry {
-  font-size: 11px;
-  padding: 3px 0;
-  border-bottom: 1px solid rgba(30, 41, 59, 0.5);
-  display: flex;
-  gap: 6px;
-}
-
-.log-time { color: var(--muted); white-space: nowrap; }
-.log-source {
-  font-weight: 600;
-  white-space: nowrap;
-  min-width: 50px;
-}
-.log-source.system { color: var(--accent); }
-.log-source.operator { color: var(--green); }
-.log-source.nlp { color: var(--orange); }
-.log-source.ca { color: var(--red); }
-.log-source.drone { color: var(--yellow); }
-
-.log-msg { word-break: break-word; }
-.log-entry.error .log-msg { color: var(--red); }
-.log-entry.warning .log-msg { color: var(--yellow); }
-
-/* Command bar */
-.command-bar {
-  grid-column: 1 / -1;
-  background: var(--panel);
-  display: flex;
-  align-items: center;
-  padding: 8px 16px;
-  gap: 8px;
-}
-
-.cmd-input-wrap {
-  flex: 1;
-  position: relative;
-}
-
-.cmd-input {
-  width: 100%;
-  background: var(--bg);
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  padding: 10px 14px;
-  color: var(--text);
-  font-family: inherit;
-  font-size: 14px;
-  outline: none;
-  transition: border-color 0.2s;
-}
-
-.cmd-input:focus { border-color: var(--accent); }
-
-.cmd-input::placeholder { color: var(--muted); }
-
-.cmd-btn {
-  background: var(--accent);
-  border: none;
-  color: white;
-  padding: 10px 20px;
-  border-radius: 6px;
-  font-family: inherit;
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-  text-transform: uppercase;
-  letter-spacing: 1px;
-  transition: opacity 0.2s;
-}
-
-.cmd-btn:hover { opacity: 0.85; }
-
-.voice-btn {
-  width: 42px;
-  height: 42px;
-  border-radius: 50%;
-  border: 2px solid var(--border);
-  background: var(--bg);
-  color: var(--muted);
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: all 0.2s;
-  font-size: 18px;
-}
-
-.voice-btn:hover { border-color: var(--accent); color: var(--text); }
-.voice-btn.active {
-  border-color: var(--red);
-  background: rgba(239, 68, 68, 0.15);
-  color: var(--red);
-  animation: pulse 1s infinite;
-}
-
-.cmd-hint {
-  font-size: 11px;
-  color: var(--muted);
-  white-space: nowrap;
-}
-
-/* Camera feed overlay */
-.camera-overlay {
-  position: absolute;
-  top: 12px;
-  right: 12px;
-  width: 320px;
-  height: 240px;
-  background: #000;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  overflow: hidden;
-  cursor: pointer;
-  transition: all 0.3s;
-}
-
-.camera-overlay.expanded {
-  width: 640px;
-  height: 480px;
-}
-
-.camera-overlay .cam-header {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 4px 8px;
-  background: linear-gradient(rgba(0,0,0,0.7), transparent);
-  z-index: 2;
-}
-
-.camera-overlay .cam-label {
-  font-size: 10px;
-  text-transform: uppercase;
-  color: var(--green);
-  font-weight: 600;
-}
-
-.camera-overlay .cam-label.no-signal {
-  color: var(--muted);
-}
-
-.camera-overlay .cam-controls {
-  display: flex;
-  gap: 4px;
-}
-
-.camera-overlay .cam-btn {
-  background: rgba(255,255,255,0.15);
-  border: none;
-  color: var(--text);
-  font-size: 10px;
-  padding: 2px 6px;
-  border-radius: 3px;
-  cursor: pointer;
-  font-family: inherit;
-}
-
-.camera-overlay .cam-btn:hover {
-  background: rgba(255,255,255,0.25);
-}
-
-.camera-overlay .cam-btn.active {
-  background: var(--accent);
-}
-
-.camera-overlay img {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-  display: block;
-}
-
-.camera-overlay .no-signal-msg {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  color: var(--muted);
-  font-size: 12px;
-  text-transform: uppercase;
-  letter-spacing: 2px;
-}
-
-/* Scrollbar */
-::-webkit-scrollbar { width: 4px; }
-::-webkit-scrollbar-track { background: transparent; }
-::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
-</style>
+<!DOCTYPE html><html lang="en" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#0f1117">
+  <title>AegisSwarm — Natural Language Drone Swarm Command Center</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script>
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'accent': '#F59E0B',
+        'on-accent': '#111318',
+        'success': '#22C55E',
+        'on-success': '#052E16',
+        'success-container': '#112E1E',
+        'on-success-container': '#86EFAC',
+        'warning': '#F59E0B',
+        'on-warning': '#111318',
+        'warning-container': '#3B2806',
+        'on-warning-container': '#FCD34D',
+        'dark-primary': '#3B82F6',
+        'dark-on-primary': '#090C12',
+        'dark-primary-container': '#2563EB',
+        'dark-on-primary-container': '#FFFFFF',
+        'dark-secondary': '#F59E0B',
+        'dark-on-secondary': '#111318',
+        'dark-secondary-container': '#D97706',
+        'dark-on-secondary-container': '#2A2A2A',
+        'dark-tertiary': '#60A5FA',
+        'dark-on-tertiary': '#090C12',
+        'dark-tertiary-container': '#1E3A8A',
+        'dark-on-tertiary-container': '#DBEAFE',
+        'dark-error': '#EF4444',
+        'dark-on-error': '#111318',
+        'dark-error-container': '#3B1214',
+        'dark-on-error-container': '#FCA5A5',
+        'dark-background': '#0F1117',
+        'dark-on-background': '#F1F5F9',
+        'dark-surface': '#0F1117',
+        'dark-surface-dim': '#0B0D12',
+        'dark-surface-bright': '#232736',
+        'dark-surface-container-lowest': '#0B0D12',
+        'dark-surface-container-low': '#141720',
+        'dark-surface-container': '#1A1D27',
+        'dark-surface-container-high': '#232736',
+        'dark-surface-container-highest': '#2D3245',
+        'dark-on-surface': '#F1F5F9',
+        'dark-surface-variant': '#1E293B',
+        'dark-on-surface-variant': '#94A3B8',
+        'dark-outline': '#64748B',
+        'dark-outline-variant': '#2A2F3E',
+        'dark-inverse-surface': '#F1F5F9',
+        'dark-inverse-on-surface': '#0F1117',
+        'dark-inverse-primary': '#1D4ED8',
+      },
+      borderRadius: { 'sm': '4px', 'DEFAULT': '6px', 'md': '8px', 'lg': '12px', 'xl': '16px', 'full': '9999px' },
+      spacing: {
+        'gutter-xs': '4px', 'gutter-sm': '8px', 'gutter-md': '12px', 'gutter-lg': '16px',
+        'gutter-xl': '24px', 'section': '32px', 'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Syne"', 'sans-serif'], 'headline': ['"Syne"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'], 'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'], 'mono': ['"Fira Code"', 'monospace'],
+      },
+      fontSize: {
+        'display-md': ['36px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['18px', { lineHeight: '24px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'title-md': ['15px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-sm': ['13px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '21px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '17px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['13px', { lineHeight: '18px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.4px', fontWeight: '600' }],
+        'mono-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+        'mono-sm': ['11px', { lineHeight: '15px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: { 'state-change': '100ms', 'surface-enter': '200ms', 'surface-exit': '140ms' },
+    },
+  },
+};
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&family=Inter:wght@400;500;600;700&family=Syne:wght@600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display:inline-block; width:1em; height:1em; line-height:1!important; overflow:hidden; white-space:nowrap; direction:ltr; vertical-align:middle; }
+    @media (min-width:1024px) {
+      #workspace-grid { grid-template-columns: var(--left-col,300px) 10px minmax(0,1fr) 10px var(--right-col,380px); }
+    }
+    ::-webkit-scrollbar { width:4px; }
+    ::-webkit-scrollbar-track { background:transparent; }
+    ::-webkit-scrollbar-thumb { background:#2A2F3E; border-radius:2px; }
+    @keyframes pulse-dot { 0%,100%{opacity:1} 50%{opacity:.4} }
+    .ws-dot-live { animation: pulse-dot 2s infinite; }
+    .cam-feed { background:#0B0D12; }
+    .cam-feed img { width:100%; height:100%; object-fit:cover; display:block; }
+  </style>
 </head>
-<body>
+<body class="bg-dark-surface text-dark-on-surface font-body antialiased selection:bg-dark-primary selection:text-dark-on-primary">
+  <div class="min-h-screen flex flex-col bg-dark-surface">
 
-<div class="grid">
-  <!-- Header -->
-  <div class="header">
-    <h1><span>Drone VLA</span> Command Center</h1>
-    <div class="status-bar">
-      <div class="live">
-        <div class="status-dot" id="connectionDot"></div>
-        <span id="connectionStatus">Connecting...</span>
+    <!-- ===== TOP COMMAND BAR ===== -->
+    <header class="bg-dark-surface-container border-b border-dark-outline-variant px-gutter-md sm:px-gutter-lg lg:px-gutter-xl py-gutter-md">
+      <div class="w-full mx-auto flex flex-wrap items-center justify-between gap-gutter-md lg:gap-gutter-lg">
+        <div class="flex items-center gap-gutter-md">
+          <div class="w-9 h-9 rounded bg-dark-primary text-dark-on-primary flex items-center justify-center shrink-0">
+            <span class="material-symbols-outlined text-headline-md">flight_takeoff</span>
+          </div>
+          <div class="flex flex-col">
+            <div class="flex flex-wrap items-center gap-gutter-sm">
+              <h1 class="font-headline text-headline-md text-dark-on-surface">AegisSwarm</h1>
+              <span class="font-mono text-mono-sm text-dark-on-surface-variant bg-dark-surface-container-high px-gutter-sm py-gutter-xs rounded-sm tabular-nums">
+                SAR-2026 · COMMAND CENTER
+              </span>
+            </div>
+            <p class="font-body text-body-sm text-dark-on-surface-variant">
+              Natural Language Swarm Command &amp; Control · <span id="hdr-drone-count">0</span> Autonomous Units
+            </p>
+          </div>
+        </div>
+
+        <!-- Swarm State Stepper -->
+        <nav aria-label="Swarm lifecycle state" class="flex items-center gap-gutter-xs bg-dark-surface-container-low border border-dark-outline-variant rounded-md px-gutter-sm py-gutter-xs overflow-x-auto max-w-full">
+          <span id="step-initializing" class="font-mono text-mono-sm text-dark-on-surface-variant px-gutter-sm py-gutter-xs rounded-sm flex items-center gap-gutter-xs shrink-0">
+            <span class="material-symbols-outlined text-body-sm">radio_button_unchecked</span><span>initializing</span>
+          </span>
+          <span class="material-symbols-outlined text-body-sm text-dark-on-surface-variant shrink-0">chevron_right</span>
+          <span id="step-armed" class="font-mono text-mono-sm text-dark-on-surface-variant px-gutter-sm py-gutter-xs rounded-sm flex items-center gap-gutter-xs shrink-0">
+            <span class="material-symbols-outlined text-body-sm">radio_button_unchecked</span><span>armed</span>
+          </span>
+          <span class="material-symbols-outlined text-body-sm text-dark-on-surface-variant shrink-0">chevron_right</span>
+          <span id="step-in_flight" class="font-mono text-mono-sm text-dark-on-surface-variant px-gutter-sm py-gutter-xs rounded-sm flex items-center gap-gutter-xs shrink-0">
+            <span class="material-symbols-outlined text-body-sm">radio_button_unchecked</span><span>in_flight</span>
+          </span>
+          <span class="material-symbols-outlined text-body-sm text-dark-on-surface-variant shrink-0">chevron_right</span>
+          <span id="step-landing" class="font-mono text-mono-sm text-dark-on-surface-variant px-gutter-sm py-gutter-xs rounded-sm shrink-0">landing</span>
+          <span class="material-symbols-outlined text-body-sm text-dark-on-surface-variant shrink-0">chevron_right</span>
+          <span id="step-landed" class="font-mono text-mono-sm text-dark-on-surface-variant px-gutter-sm py-gutter-xs rounded-sm shrink-0">landed</span>
+        </nav>
+
+        <!-- Live Links & Emergency RTH -->
+        <div class="flex flex-wrap items-center gap-gutter-sm sm:gap-gutter-md">
+          <div class="flex items-center gap-gutter-sm bg-dark-surface-container-low border border-dark-outline-variant rounded px-gutter-md py-gutter-xs">
+            <span id="ws-dot" class="inline-block w-2 h-2 rounded-full bg-dark-error"></span>
+            <span id="ws-label" class="font-mono text-mono-sm text-dark-on-surface tabular-nums">CONNECTING...</span>
+          </div>
+
+          <span id="hdr-prox-badge" class="hidden inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-sm bg-warning-container text-on-warning-container">
+            <span class="w-1.5 h-1.5 rounded-full bg-accent"></span>
+            <span id="hdr-prox-text" class="font-label text-label-sm tabular-nums"></span>
+          </span>
+
+          <button id="btn-rth-all" type="button" class="inline-flex items-center justify-center gap-gutter-xs px-gutter-md py-gutter-sm rounded bg-dark-error text-dark-on-error hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-dark-error transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-sm">home</span>
+            <span class="font-label text-label-lg">Return to Home</span>
+          </button>
+        </div>
       </div>
-      <span id="swarmState">SWARM: —</span>
-      <span id="clock"></span>
-    </div>
-  </div>
+    </header>
 
-  <!-- Left: Drone Cards -->
-  <div class="drone-panel">
-    <div class="panel-title">Fleet Status</div>
-    <div id="droneCards"></div>
-  </div>
+    <!-- ===== MAIN 3-COLUMN WORKSPACE ===== -->
+    <main id="workspace-grid" class="w-full flex-1 grid grid-cols-1 gap-gutter-md lg:gap-0 p-gutter-md sm:p-gutter-lg lg:px-gutter-xl lg:py-gutter-lg items-stretch">
 
-  <!-- Center: Map -->
-  <div class="main-view">
-    <canvas class="map-canvas" id="mapCanvas"></canvas>
-    <div class="map-overlay" id="mapOverlay">LOCAL NED — Grid: 10m</div>
-    <div class="camera-overlay" id="cameraOverlay">
-      <div class="cam-header">
-        <span class="cam-label no-signal" id="camLabel">NO SIGNAL</span>
-        <div class="cam-controls" id="camControls"></div>
+      <!-- LEFT RAIL: Fleet Telemetry -->
+      <aside aria-label="Swarm fleet telemetry" class="flex flex-col gap-gutter-md h-full min-w-0">
+        <div class="flex items-center justify-between px-gutter-xs">
+          <h2 class="font-title text-title-sm text-dark-on-surface-variant">Swarm Units (<span id="left-drone-count">0</span>)</h2>
+          <span id="left-armed-count" class="font-mono text-mono-sm text-dark-primary tabular-nums">0/0 ARMED</span>
+        </div>
+        <div id="drone-cards" class="flex flex-col gap-gutter-md overflow-y-auto"></div>
+
+        <!-- Collision Avoidance Matrix -->
+        <article class="flex-1 rounded-md bg-dark-surface-container border border-dark-outline-variant p-gutter-md flex flex-col justify-between gap-gutter-sm">
+          <header class="flex items-center justify-between gap-gutter-sm">
+            <h3 class="font-title text-title-sm text-dark-on-surface">Collision Avoidance</h3>
+            <span id="ca-status" class="font-mono text-mono-sm text-success">AUTO-SEP ON</span>
+          </header>
+          <div id="collision-rows" class="flex flex-col gap-gutter-xs">
+            <div class="font-mono text-mono-sm text-dark-on-surface-variant px-gutter-sm">Waiting for telemetry...</div>
+          </div>
+          <div class="pt-gutter-xs border-t border-dark-outline-variant flex items-center justify-between text-dark-on-surface-variant">
+            <span id="ca-min-sep" class="font-mono text-mono-sm tabular-nums">MIN SEP --</span>
+            <span class="font-mono text-mono-sm text-dark-primary">RPO VECTOR ACTIVE</span>
+          </div>
+        </article>
+      </aside>
+
+      <!-- Left Resizer -->
+      <div id="resizer-left" role="separator" aria-orientation="vertical" class="hidden lg:flex items-center justify-center cursor-col-resize group select-none">
+        <div class="w-0.5 h-16 rounded-full bg-dark-outline-variant group-hover:bg-dark-primary transition-colors duration-state-change"></div>
       </div>
-      <img id="camFeed" style="display:none;" alt="Camera feed">
-      <div class="no-signal-msg" id="noSignalMsg">NO SIGNAL</div>
-    </div>
-  </div>
 
-  <!-- Right: Alerts + Logs -->
-  <div class="right-panel">
-    <div class="panel-title">Alerts</div>
-    <div class="alerts-section" id="alertsSection">
-      <div style="color: var(--muted); font-size: 11px; padding: 4px;">No active alerts</div>
-    </div>
-    <div class="panel-title">Event Log</div>
-    <div class="logs-section" id="logsSection"></div>
-  </div>
+      <!-- CENTER: Tactical Map + NL Console -->
+      <section aria-label="Tactical map and command dock" class="flex flex-col gap-gutter-md h-full min-w-0">
 
-  <!-- Bottom: Command Bar -->
-  <div class="command-bar">
-    <button class="voice-btn" id="voiceBtn" title="Hold to speak">
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-        <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/>
-        <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
-        <line x1="12" y1="19" x2="12" y2="23"/>
-        <line x1="8" y1="23" x2="16" y2="23"/>
-      </svg>
-    </button>
-    <div class="cmd-input-wrap">
-      <input class="cmd-input" id="cmdInput" type="text"
-             placeholder="Type a command... (e.g., 'send all drones to search the north field')"
-             autocomplete="off">
-    </div>
-    <button class="cmd-btn" id="sendBtn">Send</button>
-    <div class="cmd-hint">Enter to send</div>
+        <!-- Tactical Map -->
+        <div class="rounded-md bg-dark-surface-container border border-dark-outline-variant overflow-hidden flex flex-col">
+          <div class="px-gutter-md py-gutter-sm border-b border-dark-outline-variant flex items-center justify-between gap-gutter-sm">
+            <div class="flex items-center gap-gutter-sm">
+              <span class="material-symbols-outlined text-title-md text-dark-primary">map</span>
+              <h2 class="font-title text-title-sm text-dark-on-surface">Tactical SAR Mission Map</h2>
+            </div>
+            <div class="flex items-center gap-gutter-sm">
+              <span id="map-mode" class="font-mono text-mono-sm text-dark-on-surface-variant bg-dark-surface-container px-gutter-sm py-gutter-xs rounded-sm">LOCAL NED</span>
+              <span class="font-mono text-mono-sm text-dark-on-surface-variant tabular-nums">SCALE 4px/m</span>
+            </div>
+          </div>
+          <div class="relative w-full aspect-[16/11] bg-dark-surface-container-lowest">
+            <svg id="tactical-map" viewBox="0 0 800 550" class="w-full h-full block">
+              <defs>
+                <pattern id="tac-grid" width="40" height="40" patternUnits="userSpaceOnUse">
+                  <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#1C202B" stroke-width="1"/>
+                </pattern>
+              </defs>
+              <rect width="800" height="550" fill="url(#tac-grid)"/>
+              <!-- Decorative contour lines -->
+              <path d="M 0 420 Q 180 370 360 410 T 800 340" fill="none" stroke="#232736" stroke-width="2"/>
+              <path d="M 0 180 Q 220 120 440 170 T 800 110" fill="none" stroke="#232736" stroke-width="1.5"/>
+              <path d="M 90 550 Q 240 430 430 330 T 760 80" fill="none" stroke="#2D3245" stroke-width="6" stroke-dasharray="12 6" opacity="0.55"/>
+              <!-- Axes crosshair -->
+              <line x1="400" y1="0" x2="400" y2="550" stroke="#1E293B" stroke-width="1" opacity="0.4"/>
+              <line x1="0" y1="275" x2="800" y2="275" stroke="#1E293B" stroke-width="1" opacity="0.4"/>
+              <text x="406" y="268" fill="#475569" font-family="Fira Code,monospace" font-size="10">0,0</text>
+              <text x="406" y="14" fill="#475569" font-family="Fira Code,monospace" font-size="10">N</text>
+              <text x="786" y="268" fill="#475569" font-family="Fira Code,monospace" font-size="10" text-anchor="end">E</text>
+              <!-- Dynamic elements inserted by JS -->
+              <g id="map-alerts"></g>
+              <g id="map-drones"></g>
+            </svg>
+          </div>
+        </div>
+
+        <!-- NL Command Console -->
+        <article class="flex-1 rounded-md bg-dark-surface-container border border-dark-outline-variant p-gutter-lg flex flex-col justify-between gap-gutter-md">
+          <header class="flex items-center justify-between gap-gutter-sm">
+            <div class="flex items-center gap-gutter-sm">
+              <span class="material-symbols-outlined text-title-md text-dark-primary">forum</span>
+              <h2 class="font-title text-title-md text-dark-on-surface">Natural Language Swarm Console</h2>
+            </div>
+            <span id="thread-count" class="font-mono text-mono-sm text-dark-on-tertiary-container bg-dark-tertiary-container px-gutter-sm py-gutter-xs rounded-sm">
+              MEMORY: 0 TURNS
+            </span>
+          </header>
+
+          <div id="nl-thread" class="flex-1 flex flex-col justify-start gap-gutter-sm bg-dark-surface-container-low border border-dark-outline-variant rounded p-gutter-md overflow-y-auto min-h-[80px]">
+            <div class="font-mono text-mono-sm text-dark-on-surface-variant text-center py-gutter-md">
+              Speak or type a command to begin...
+            </div>
+          </div>
+
+          <!-- Quick Command Chips -->
+          <div class="flex flex-wrap items-center gap-gutter-xs">
+            <button type="button" data-quick-cmd="Arm all drones and take off to 20 meters" class="quick-chip px-gutter-sm py-gutter-xs rounded-sm bg-dark-surface-container-high hover:bg-dark-surface-container-highest border border-dark-outline-variant text-dark-on-surface">
+              <span class="font-label text-label-sm">"Arm and take off"</span>
+            </button>
+            <button type="button" data-quick-cmd="What do you see?" class="quick-chip px-gutter-sm py-gutter-xs rounded-sm bg-dark-surface-container-high hover:bg-dark-surface-container-highest border border-dark-outline-variant text-dark-on-surface">
+              <span class="font-label text-label-sm">"What do you see?"</span>
+            </button>
+            <button type="button" data-quick-cmd="Search the area in a grid pattern" class="quick-chip px-gutter-sm py-gutter-xs rounded-sm bg-dark-surface-container-high hover:bg-dark-surface-container-highest border border-dark-outline-variant text-dark-on-surface">
+              <span class="font-label text-label-sm">"Search the area"</span>
+            </button>
+            <button type="button" data-quick-cmd="Land all drones" class="quick-chip px-gutter-sm py-gutter-xs rounded-sm bg-dark-surface-container-high hover:bg-dark-surface-container-highest border border-dark-outline-variant text-dark-on-surface">
+              <span class="font-label text-label-sm">"Land all drones"</span>
+            </button>
+          </div>
+
+          <!-- Voice + Text Input -->
+          <form id="nl-command-form" class="flex items-center gap-gutter-sm pt-gutter-xs">
+            <button id="btn-mic" type="button" class="inline-flex items-center justify-center w-10 h-10 shrink-0 rounded bg-dark-surface-container-low text-dark-primary border border-dark-outline-variant hover:bg-dark-surface-container-high transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-title-md">mic</span>
+            </button>
+            <label class="flex-1 min-w-0 relative flex items-center">
+              <span class="material-symbols-outlined absolute left-gutter-md text-dark-primary text-title-md">terminal</span>
+              <input id="nl-input" type="text" placeholder="Speak or type a command (e.g. 'Have drone 1 orbit at 40m')..." class="w-full rounded bg-dark-surface-container border border-dark-outline-variant pl-10 pr-gutter-md py-gutter-sm text-body-md text-dark-on-surface placeholder:text-dark-on-surface-variant focus:border-dark-primary focus:ring-1 focus:ring-dark-primary">
+            </label>
+            <button type="submit" class="inline-flex items-center justify-center gap-gutter-xs h-10 px-gutter-lg shrink-0 rounded bg-dark-primary text-dark-on-primary hover:bg-dark-primary-container transition-colors duration-state-change">
+              <span class="font-label text-label-lg">Send</span>
+            </button>
+          </form>
+        </article>
+      </section>
+
+      <!-- Right Resizer -->
+      <div id="resizer-right" role="separator" aria-orientation="vertical" class="hidden lg:flex items-center justify-center cursor-col-resize group select-none">
+        <div class="w-0.5 h-16 rounded-full bg-dark-outline-variant group-hover:bg-dark-primary transition-colors duration-state-change"></div>
+      </div>
+
+      <!-- RIGHT RAIL: Camera + Vision + Logs -->
+      <aside aria-label="Camera feeds and system logs" class="flex flex-col gap-gutter-md h-full min-w-0">
+        <div class="flex items-center justify-between px-gutter-xs">
+          <h2 class="font-title text-title-sm text-dark-on-surface-variant">Live MJPEG + YOLO Feeds</h2>
+          <button id="btn-yolo" type="button" class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-sm bg-dark-primary text-dark-on-primary">
+            <span class="font-label text-label-sm">YOLO: ON</span>
+          </button>
+        </div>
+
+        <div id="camera-wall" class="grid grid-cols-2 gap-gutter-sm">
+          <div class="col-span-2 rounded-md bg-dark-surface-container border border-dark-outline-variant overflow-hidden">
+            <div class="relative aspect-video cam-feed">
+              <div class="flex items-center justify-center h-full font-mono text-mono-sm text-dark-on-surface-variant">
+                Waiting for camera feeds...
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Claude Vision Analysis -->
+        <article class="rounded-md bg-dark-surface-container border border-dark-outline-variant p-gutter-md flex flex-col gap-gutter-sm">
+          <header class="flex items-center justify-between gap-gutter-sm">
+            <div class="flex items-center gap-gutter-xs">
+              <span class="material-symbols-outlined text-title-md text-dark-primary">visibility</span>
+              <h3 class="font-title text-title-md text-dark-on-surface">Claude Vision Analysis</h3>
+            </div>
+            <span id="vision-badge" class="font-mono text-mono-sm text-dark-on-surface-variant bg-dark-surface-container-high px-gutter-sm py-gutter-xs rounded-sm">
+              NO DATA
+            </span>
+          </header>
+          <p id="vision-text" class="font-body text-body-md text-dark-on-surface-variant text-pretty">
+            Click "Ask Vision" on a camera feed to analyze the scene with Claude.
+          </p>
+        </article>
+
+        <!-- System Logs -->
+        <article class="flex-1 rounded-md bg-dark-surface-container border border-dark-outline-variant overflow-hidden flex flex-col">
+          <button id="btn-logs" type="button" aria-expanded="true" class="w-full px-gutter-md py-gutter-sm bg-dark-surface-container-low border-b border-dark-outline-variant flex items-center justify-between gap-gutter-sm">
+            <div class="flex items-center gap-gutter-xs">
+              <span class="material-symbols-outlined text-title-sm text-dark-on-surface-variant">terminal</span>
+              <span class="font-title text-title-sm text-dark-on-surface">System Logs</span>
+            </div>
+            <span id="logs-chevron" class="material-symbols-outlined text-title-sm text-dark-on-surface-variant">expand_more</span>
+          </button>
+          <div id="logs-body" class="flex-1 p-gutter-sm flex flex-col justify-start gap-gutter-xs overflow-y-auto bg-dark-surface-container"></div>
+        </article>
+      </aside>
+    </main>
   </div>
-</div>
 
 <script>
-const DRONE_COLORS = ['#3b82f6', '#22c55e', '#f97316', '#a855f7', '#ef4444'];
-let drones = [];
-let alerts = [];
-let swarmState = 'disconnected';
-let selectedDrone = null;
-let ws = null;
-let wsConnected = false;
+(function() {
+  const NAMES = ['Alpha','Bravo','Charlie','Delta','Echo'];
+  const COLORS = ['#3B82F6','#F59E0B','#22C55E','#A855F7','#EF4444'];
+  const MAP_CX = 400, MAP_CY = 275, MAP_SCALE = 4;
+  const SWARM_STEPS = ['initializing','armed','in_flight','landing','landed'];
+  const STEP_ORDER = { disconnected:0, initializing:0, connecting:0, armed:1, in_flight:2, landing:3, landed:4 };
 
-// --- WebSocket ---
-function connectWS() {
-  const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
-  ws = new WebSocket(`${proto}//${location.host}/ws`);
+  let drones = [], alerts = [], swarmState = 'disconnected';
+  let selectedDrone = 1, activeCameras = [], ws = null, wsConnected = false;
+  let yoloOn = true, conversation = [];
 
-  ws.onopen = () => {
-    wsConnected = true;
-    document.getElementById('connectionDot').className = 'status-dot';
-    document.getElementById('connectionStatus').textContent = 'Connected';
-    addLog('info', 'system', 'WebSocket connected');
-  };
+  // ---- WebSocket ----
+  function connectWS() {
+    const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+    ws = new WebSocket(proto + '//' + location.host + '/ws');
+    const t0 = Date.now();
 
-  ws.onclose = () => {
-    wsConnected = false;
-    document.getElementById('connectionDot').className = 'status-dot disconnected';
-    document.getElementById('connectionStatus').textContent = 'Disconnected';
-    setTimeout(connectWS, 2000);
-  };
+    ws.onopen = function() {
+      wsConnected = true;
+      const ms = Date.now() - t0;
+      document.getElementById('ws-dot').className = 'inline-block w-2 h-2 rounded-full bg-success ws-dot-live';
+      document.getElementById('ws-label').textContent = 'WS LIVE · ' + ms + 'ms';
+      addLog('SYSTEM', 'WebSocket connected', 'info');
+    };
 
-  ws.onmessage = (e) => {
-    const msg = JSON.parse(e.data);
-    if (msg.type === 'telemetry') {
-      drones = msg.data.drones;
-      alerts = msg.data.alerts;
-      swarmState = msg.data.swarm_state;
-      renderDroneCards();
-      renderAlerts();
-      document.getElementById('swarmState').textContent = `SWARM: ${swarmState.toUpperCase()}`;
-    } else if (msg.type === 'log') {
-      addLogEntry(msg.data);
-    } else if (msg.type === 'command_result') {
-      handleCommandResult(msg.data);
+    ws.onclose = function() {
+      wsConnected = false;
+      document.getElementById('ws-dot').className = 'inline-block w-2 h-2 rounded-full bg-dark-error';
+      document.getElementById('ws-label').textContent = 'DISCONNECTED';
+      setTimeout(connectWS, 2000);
+    };
+
+    ws.onmessage = function(e) {
+      const msg = JSON.parse(e.data);
+      if (msg.type === 'telemetry') {
+        drones = msg.data.drones || [];
+        alerts = msg.data.alerts || [];
+        swarmState = msg.data.swarm_state || 'disconnected';
+        renderAll();
+      } else if (msg.type === 'log') {
+        addLogEntry(msg.data);
+      } else if (msg.type === 'command_result') {
+        handleResult(msg.data);
+      }
+    };
+  }
+
+  function renderAll() {
+    renderDroneCards();
+    renderSwarmStepper();
+    renderCollision();
+    renderMap();
+    renderHeaderInfo();
+  }
+
+  // ---- Header Info ----
+  function renderHeaderInfo() {
+    document.getElementById('hdr-drone-count').textContent = drones.length;
+
+    // Closest proximity warning
+    const badge = document.getElementById('hdr-prox-badge');
+    if (alerts.length > 0) {
+      const a = alerts[0];
+      document.getElementById('hdr-prox-text').textContent =
+        'Prox D' + a.drone_a + '–D' + a.drone_b + ': ' + a.distance_m + 'm';
+      badge.classList.remove('hidden');
+    } else {
+      badge.classList.add('hidden');
     }
-  };
-}
-
-// --- Drone Cards ---
-function renderDroneCards() {
-  const container = document.getElementById('droneCards');
-  container.innerHTML = drones.map(d => {
-    const statusClass = d.armed ? (d.task_active ? 'flying' : 'armed') : 'offline';
-    const statusText = d.armed ? (d.task_active ? 'Flying' : 'Armed') : 'Offline';
-    const active = selectedDrone === d.drone_id ? 'active' : '';
-    const color = DRONE_COLORS[(d.drone_id - 1) % DRONE_COLORS.length];
-
-    return `
-      <div class="drone-card ${active}" onclick="selectDrone(${d.drone_id})"
-           style="border-left: 3px solid ${color}">
-        <div class="drone-card-header">
-          <span class="drone-id" style="color:${color}">DRONE ${d.drone_id}</span>
-          <span class="drone-status ${statusClass}">${statusText}</span>
-        </div>
-        <div class="drone-stats">
-          <div class="stat">ALT <b>${d.alt_agl_m.toFixed(1)}m</b></div>
-          <div class="stat">LAYER <b>${d.assigned_alt_m.toFixed(0)}m</b></div>
-          <div class="stat">POS <b>${d.x.toFixed(1)}, ${d.y.toFixed(1)}</b></div>
-          <div class="stat">WP <b>${d.task_wp}</b></div>
-          <div class="stat">VEL <b>${Math.sqrt(d.vx*d.vx + d.vy*d.vy).toFixed(1)} m/s</b></div>
-          <div class="stat">HDG <b>${(d.heading_rad * 180 / Math.PI).toFixed(0)}&deg;</b></div>
-        </div>
-      </div>
-    `;
-  }).join('');
-}
-
-function selectDrone(id) {
-  selectedDrone = selectedDrone === id ? null : id;
-  renderDroneCards();
-  if (selectedDrone && activeCameras.includes(selectedDrone)) {
-    switchCamera(selectedDrone);
   }
-}
 
-// --- Alerts ---
-function renderAlerts() {
-  const section = document.getElementById('alertsSection');
-  if (alerts.length === 0) {
-    section.innerHTML = '<div style="color: var(--muted); font-size: 11px; padding: 4px;">No active alerts</div>';
-    return;
-  }
-  section.innerHTML = alerts.map(a => {
-    const cls = a.critical ? 'critical' : 'warning';
-    const icon = a.critical ? '!!' : '!';
-    return `<div class="alert-item ${cls}">
-      <b>${icon}</b> Drone ${a.drone_a} ↔ Drone ${a.drone_b}: ${a.distance_m}m
-    </div>`;
-  }).join('');
-}
-
-// --- Logs ---
-function addLog(level, source, message) {
-  addLogEntry({ timestamp: Date.now() / 1000, level, source, message });
-}
-
-function addLogEntry(entry) {
-  const section = document.getElementById('logsSection');
-  const d = new Date(entry.timestamp * 1000);
-  const time = d.toLocaleTimeString('en-US', { hour12: false });
-
-  const div = document.createElement('div');
-  div.className = `log-entry ${entry.level}`;
-  div.innerHTML = `
-    <span class="log-time">${time}</span>
-    <span class="log-source ${entry.source}">${entry.source}</span>
-    <span class="log-msg">${escapeHtml(entry.message)}</span>
-  `;
-  section.appendChild(div);
-  section.scrollTop = section.scrollHeight;
-
-  // Keep max 200 entries in DOM
-  while (section.children.length > 200) {
-    section.removeChild(section.firstChild);
-  }
-}
-
-function escapeHtml(s) {
-  const div = document.createElement('div');
-  div.textContent = s;
-  return div.innerHTML;
-}
-
-// --- Commands ---
-function sendCommand() {
-  const input = document.getElementById('cmdInput');
-  const text = input.value.trim();
-  if (!text) return;
-
-  addLog('info', 'operator', text);
-  input.value = '';
-
-  if (ws && ws.readyState === WebSocket.OPEN) {
-    ws.send(JSON.stringify({ type: 'command', text }));
-  } else {
-    addLog('error', 'system', 'Not connected to server');
-  }
-}
-
-function handleCommandResult(data) {
-  if (data.status === 'parsed') {
-    data.commands.forEach(cmd => {
-      addLog('info', 'nlp',
-        `→ ${cmd.mission_type}` +
-        (cmd.assignment?.drone_ids?.length ? ` [Drones: ${cmd.assignment.drone_ids.join(',')}]` : ' [auto-assign]') +
-        (cmd.altitude_agl_m ? ` @ ${cmd.altitude_agl_m}m` : '')
-      );
+  // ---- Swarm Stepper ----
+  function renderSwarmStepper() {
+    const idx = STEP_ORDER[swarmState] || 0;
+    SWARM_STEPS.forEach(function(step, i) {
+      const el = document.getElementById('step-' + step);
+      if (!el) return;
+      el.className = 'font-mono text-mono-sm px-gutter-sm py-gutter-xs rounded-sm flex items-center gap-gutter-xs shrink-0 ';
+      const icon = el.querySelector('.material-symbols-outlined');
+      if (i < idx) {
+        el.className += 'text-success';
+        if (icon) icon.textContent = 'check_circle';
+      } else if (i === idx) {
+        el.className += 'bg-dark-primary text-dark-on-primary';
+        if (icon) icon.textContent = 'radar';
+      } else {
+        el.className += 'text-dark-on-surface-variant';
+        if (icon) icon.textContent = 'radio_button_unchecked';
+      }
     });
   }
-}
 
-document.getElementById('cmdInput').addEventListener('keydown', (e) => {
-  if (e.key === 'Enter') sendCommand();
-});
-document.getElementById('sendBtn').addEventListener('click', sendCommand);
+  // ---- Drone Cards ----
+  function renderDroneCards() {
+    const c = document.getElementById('drone-cards');
+    document.getElementById('left-drone-count').textContent = drones.length;
+    const armed = drones.filter(function(d){return d.armed}).length;
+    document.getElementById('left-armed-count').textContent = armed + '/' + drones.length + ' ARMED';
 
-// --- Voice ---
-let recognition = null;
-if ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window) {
-  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-  recognition = new SpeechRecognition();
-  recognition.continuous = false;
-  recognition.interimResults = true;
-  recognition.lang = 'en-US';
+    c.innerHTML = drones.map(function(d, i) {
+      var name = NAMES[i] || 'D' + d.drone_id;
+      var color = COLORS[i % COLORS.length];
+      var isSel = selectedDrone === d.drone_id;
+      var speed = Math.sqrt((d.vx||0)*(d.vx||0) + (d.vy||0)*(d.vy||0));
+      var hdg = ((d.heading_rad||0) * 180 / Math.PI + 360) % 360;
+      var alt = (d.alt_agl_m||0).toFixed(1);
+      var lat = (d.lat||0).toFixed(4);
+      var lon = Math.abs(d.lon||0).toFixed(4);
+      var lonD = (d.lon||0) >= 0 ? 'E' : 'W';
+      var statusText = d.armed ? (d.task_active ? 'In Flight' : 'Armed') : 'Offline';
+      var stBg = d.armed ? (d.task_active ? 'bg-success-container text-on-success-container' : 'bg-dark-surface-container-high text-dark-on-surface-variant') : 'bg-dark-error-container text-dark-on-error-container';
+      var stDot = d.armed ? (d.task_active ? 'bg-success' : 'bg-dark-on-surface-variant') : 'bg-dark-error';
+      var wp = d.task_wp || '—';
+      var parts = wp.split('/');
+      var pct = parts.length === 2 ? (parseInt(parts[0]) / parseInt(parts[1])) * 100 : 0;
+      var border = isSel ? 'border-2 border-dark-primary' : 'border border-dark-outline-variant hover:border-dark-primary';
 
-  recognition.onresult = (e) => {
-    const transcript = Array.from(e.results)
-      .map(r => r[0].transcript)
-      .join('');
-    document.getElementById('cmdInput').value = transcript;
-    if (e.results[0].isFinal) {
-      sendCommand();
+      return '<div role="button" tabindex="0" onclick="window._sel(' + d.drone_id + ')" ' +
+        'class="rounded-md bg-dark-surface-container ' + border + ' p-gutter-md flex flex-col gap-gutter-sm cursor-pointer transition-colors duration-state-change">' +
+        '<header class="flex items-center justify-between gap-gutter-sm">' +
+          '<div class="flex items-center gap-gutter-sm">' +
+            '<span class="w-2.5 h-2.5 rounded-full" style="background:' + color + '"></span>' +
+            '<h3 class="font-title text-title-md text-dark-on-surface">Drone ' + d.drone_id + ' · ' + name + '</h3>' +
+          '</div>' +
+          '<span class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-sm ' + stBg + '">' +
+            '<span class="w-1.5 h-1.5 rounded-full ' + stDot + '"></span>' +
+            '<span class="font-label text-label-sm">' + statusText + '</span>' +
+          '</span>' +
+        '</header>' +
+        '<div class="flex items-center justify-between text-dark-on-surface-variant">' +
+          '<span class="font-body text-body-sm">' + (d.task_active ? 'Active Mission' : 'Idle') + '</span>' +
+          '<span class="font-mono text-mono-sm tabular-nums" style="color:' + color + '">WP ' + wp + '</span>' +
+        '</div>' +
+        '<div class="w-full h-1.5 rounded-full bg-dark-surface-container-high overflow-hidden">' +
+          '<div class="h-full rounded-full" style="width:' + pct + '%;background:' + color + '"></div>' +
+        '</div>' +
+        '<div class="grid grid-cols-3 gap-gutter-xs pt-gutter-xs border-t border-dark-outline-variant">' +
+          '<div class="flex flex-col"><span class="font-label text-label-sm text-dark-on-surface-variant">ALT</span><span class="font-mono text-mono-md text-dark-on-surface tabular-nums">' + alt + 'm</span></div>' +
+          '<div class="flex flex-col"><span class="font-label text-label-sm text-dark-on-surface-variant">SPD</span><span class="font-mono text-mono-md text-dark-on-surface tabular-nums">' + speed.toFixed(1) + ' m/s</span></div>' +
+          '<div class="flex flex-col"><span class="font-label text-label-sm text-dark-on-surface-variant">HDG</span><span class="font-mono text-mono-md text-dark-on-surface tabular-nums">' + hdg.toFixed(0) + '°</span></div>' +
+        '</div>' +
+        '<div class="flex items-center justify-between pt-gutter-xs text-dark-on-surface-variant">' +
+          '<span class="font-mono text-mono-sm tabular-nums">' + lat + '° N, ' + lon + '° ' + lonD + '</span>' +
+          '<span class="font-mono text-mono-sm text-dark-on-surface-variant tabular-nums">—</span>' +
+        '</div></div>';
+    }).join('');
+  }
+
+  // ---- Collision Matrix ----
+  function renderCollision() {
+    var c = document.getElementById('collision-rows');
+    if (drones.length < 2) {
+      c.innerHTML = '<div class="font-mono text-mono-sm text-dark-on-surface-variant px-gutter-sm">Waiting for telemetry...</div>';
+      return;
     }
-  };
 
-  recognition.onend = () => {
-    document.getElementById('voiceBtn').classList.remove('active');
-  };
-}
-
-document.getElementById('voiceBtn').addEventListener('mousedown', () => {
-  if (!recognition) {
-    addLog('warning', 'system', 'Voice input not supported in this browser');
-    return;
-  }
-  document.getElementById('voiceBtn').classList.add('active');
-  recognition.start();
-  addLog('info', 'system', 'Listening...');
-});
-
-document.getElementById('voiceBtn').addEventListener('mouseup', () => {
-  if (recognition) recognition.stop();
-});
-
-// --- Map Canvas ---
-function drawMap() {
-  const canvas = document.getElementById('mapCanvas');
-  const ctx = canvas.getContext('2d');
-  const rect = canvas.parentElement.getBoundingClientRect();
-  canvas.width = rect.width;
-  canvas.height = rect.height;
-
-  const cx = canvas.width / 2;
-  const cy = canvas.height / 2;
-  const scale = 4; // pixels per meter
-
-  // Background
-  ctx.fillStyle = '#0a0e17';
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-  // Grid
-  ctx.strokeStyle = '#1a1f2e';
-  ctx.lineWidth = 0.5;
-  const gridSpacing = 10 * scale;
-  for (let x = cx % gridSpacing; x < canvas.width; x += gridSpacing) {
-    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, canvas.height); ctx.stroke();
-  }
-  for (let y = cy % gridSpacing; y < canvas.height; y += gridSpacing) {
-    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(canvas.width, y); ctx.stroke();
+    var minSep = Infinity;
+    var rows = '';
+    for (var i = 0; i < drones.length; i++) {
+      for (var j = i + 1; j < drones.length; j++) {
+        var d1 = drones[i], d2 = drones[j];
+        var dx = (d1.x||0)-(d2.x||0), dy = (d1.y||0)-(d2.y||0), dz = (d1.z||0)-(d2.z||0);
+        var dist = Math.sqrt(dx*dx + dy*dy + dz*dz);
+        if (dist < minSep) minSep = dist;
+        var alert = alerts.find(function(a) {
+          return (a.drone_a === d1.drone_id && a.drone_b === d2.drone_id) ||
+                 (a.drone_a === d2.drone_id && a.drone_b === d1.drone_id);
+        });
+        var bg, label;
+        if (alert && alert.critical) { bg = 'bg-dark-error-container text-dark-on-error-container'; label = 'CRITICAL'; }
+        else if (alert) { bg = 'bg-warning-container text-on-warning-container'; label = 'CAUTION'; }
+        else { bg = 'bg-dark-surface-container-low text-dark-on-surface-variant'; label = 'CLEAR'; }
+        rows += '<div class="flex items-center justify-between px-gutter-sm py-gutter-xs rounded-sm ' + bg + '">' +
+          '<span class="font-mono text-mono-sm">D' + d1.drone_id + ' ↔ D' + d2.drone_id + '</span>' +
+          '<span class="font-mono text-mono-sm tabular-nums">' + dist.toFixed(1) + 'm · ' + label + '</span></div>';
+      }
+    }
+    c.innerHTML = rows;
+    document.getElementById('ca-min-sep').textContent = 'MIN SEP ' + (minSep === Infinity ? '--' : minSep.toFixed(1) + 'm');
   }
 
-  // Axes
-  ctx.strokeStyle = '#2a3040';
-  ctx.lineWidth = 1;
-  ctx.beginPath(); ctx.moveTo(0, cy); ctx.lineTo(canvas.width, cy); ctx.stroke();
-  ctx.beginPath(); ctx.moveTo(cx, 0); ctx.lineTo(cx, canvas.height); ctx.stroke();
+  // ---- Tactical Map ----
+  function renderMap() {
+    var ga = document.getElementById('map-alerts');
+    var gd = document.getElementById('map-drones');
+    ga.innerHTML = '';
+    gd.innerHTML = '';
 
-  // Origin label
-  ctx.fillStyle = '#475569';
-  ctx.font = '10px monospace';
-  ctx.fillText('0,0', cx + 4, cy - 4);
-  ctx.fillText('N', cx + 4, 14);
-  ctx.fillText('E', canvas.width - 14, cy - 4);
+    // Alert proximity lines
+    alerts.forEach(function(a) {
+      var d1 = drones.find(function(d){return d.drone_id===a.drone_a});
+      var d2 = drones.find(function(d){return d.drone_id===a.drone_b});
+      if (!d1 || !d2) return;
+      var x1 = MAP_CX + (d1.y||0)*MAP_SCALE, y1 = MAP_CY - (d1.x||0)*MAP_SCALE;
+      var x2 = MAP_CX + (d2.y||0)*MAP_SCALE, y2 = MAP_CY - (d2.x||0)*MAP_SCALE;
+      var stroke = a.critical ? '#EF4444' : '#F59E0B';
+      ga.innerHTML += '<line x1="'+x1+'" y1="'+y1+'" x2="'+x2+'" y2="'+y2+'" stroke="'+stroke+'" stroke-width="1.5" stroke-dasharray="3 3"/>';
+      var mx = (x1+x2)/2, my = (y1+y2)/2;
+      ga.innerHTML += '<rect x="'+(mx-36)+'" y="'+(my+4)+'" width="72" height="18" rx="4" fill="#3B2806" stroke="'+stroke+'" stroke-width="1"/>' +
+        '<text x="'+(mx)+'" y="'+(my+16)+'" fill="#FCD34D" font-family="Fira Code,monospace" font-size="10" font-weight="600" text-anchor="middle">' +
+        a.distance_m + 'm</text>';
+    });
 
-  // Proximity warning circles between close drones
-  alerts.forEach(a => {
-    const d1 = drones.find(d => d.drone_id === a.drone_a);
-    const d2 = drones.find(d => d.drone_id === a.drone_b);
-    if (d1 && d2) {
-      const mx = cx + ((d1.x + d2.x) / 2) * scale;
-      const my = cy - ((d1.y + d2.y) / 2) * scale;
-      ctx.beginPath();
-      ctx.arc(mx, my, 20, 0, Math.PI * 2);
-      ctx.strokeStyle = a.critical ? 'rgba(239,68,68,0.5)' : 'rgba(234,179,8,0.3)';
-      ctx.lineWidth = 2;
-      ctx.stroke();
+    // Drone markers
+    drones.forEach(function(d, i) {
+      var color = COLORS[i % COLORS.length];
+      var px = MAP_CX + (d.y||0)*MAP_SCALE;
+      var py = MAP_CY - (d.x||0)*MAP_SCALE;
+      var isSel = selectedDrone === d.drone_id;
+      var r = isSel ? 34 : 28;
+      var alt = (d.alt_agl_m||0).toFixed(1);
+
+      // Avoidance ring
+      gd.innerHTML += '<circle cx="'+px+'" cy="'+py+'" r="'+r+'" fill="none" stroke="'+color+'" stroke-width="1" opacity="0.5"/>';
+
+      // Heading arrow
+      var hRad = d.heading_rad || 0;
+      var tip = 16, body = 10;
+      var tx = px + Math.sin(hRad)*tip, ty = py - Math.cos(hRad)*tip;
+      var lx = px - Math.sin(hRad)*body + Math.cos(hRad)*6;
+      var ly = py + Math.cos(hRad)*body + Math.sin(hRad)*6;
+      var rx2 = px - Math.sin(hRad)*body - Math.cos(hRad)*6;
+      var ry2 = py + Math.cos(hRad)*body - Math.sin(hRad)*6;
+      gd.innerHTML += '<polygon points="'+tx+','+ty+' '+lx+','+ly+' '+rx2+','+ry2+'" fill="'+color+'" stroke="#F1F5F9" stroke-width="1.5"/>';
+
+      // Velocity vector
+      if (d.vx || d.vy) {
+        var vx2 = px + (d.vy||0)*MAP_SCALE*2, vy2 = py - (d.vx||0)*MAP_SCALE*2;
+        gd.innerHTML += '<line x1="'+px+'" y1="'+py+'" x2="'+vx2+'" y2="'+vy2+'" stroke="'+color+'" stroke-width="1" opacity="0.5"/>';
+      }
+
+      // Label
+      var bgColor = i===0 ? '#1E3A8A' : i===1 ? '#3B2806' : '#112E1E';
+      var txtColor = i===0 ? '#DBEAFE' : i===1 ? '#FCD34D' : '#86EFAC';
+      gd.innerHTML += '<rect x="'+(px-34)+'" y="'+(py+r-12)+'" width="68" height="18" rx="4" fill="'+bgColor+'"/>' +
+        '<text x="'+(px-26)+'" y="'+(py+r+1)+'" fill="'+txtColor+'" font-family="Fira Code,monospace" font-size="11" font-weight="600">D' +
+        d.drone_id + ' ' + alt + 'm</text>';
+    });
+  }
+
+  // ---- Camera Feeds ----
+  function pollCameras() {
+    fetch('/api/cameras').then(function(r){return r.json()}).then(function(data) {
+      var cams = data.cameras || [];
+      if (JSON.stringify(cams) !== JSON.stringify(activeCameras)) {
+        activeCameras = cams;
+        renderCameraWall();
+      }
+    }).catch(function(){});
+    setTimeout(pollCameras, 3000);
+  }
+
+  function renderCameraWall() {
+    var c = document.getElementById('camera-wall');
+    if (activeCameras.length === 0) {
+      c.innerHTML = '<div class="col-span-2 rounded-md bg-dark-surface-container border border-dark-outline-variant overflow-hidden">' +
+        '<div class="relative aspect-video cam-feed"><div class="flex items-center justify-center h-full font-mono text-mono-sm text-dark-on-surface-variant">Waiting for camera feeds...</div></div></div>';
+      return;
+    }
+
+    // Spotlight = selected drone if it has a camera, else first camera
+    var spotId = activeCameras.indexOf(selectedDrone) >= 0 ? selectedDrone : activeCameras[0];
+    var others = activeCameras.filter(function(id){return id !== spotId});
+    var rawParam = yoloOn ? '' : '?raw=true';
+
+    var html = '<article class="col-span-2 rounded-md bg-dark-surface-container border border-dark-outline-variant overflow-hidden">' +
+      '<div class="relative aspect-video cam-feed">' +
+        '<img src="/camera/' + spotId + rawParam + '" alt="Drone ' + spotId + ' camera">' +
+        '<div class="absolute top-gutter-sm left-gutter-sm right-gutter-sm flex items-center justify-between gap-gutter-xs">' +
+          '<span class="font-mono text-mono-sm bg-dark-surface-container text-dark-on-surface px-gutter-sm py-gutter-xs rounded-sm">DRONE-0' + spotId + ' · /camera/' + spotId + '</span>' +
+          '<button type="button" onclick="window._askVision(' + spotId + ')" class="px-gutter-sm py-gutter-xs rounded-sm bg-dark-primary text-dark-on-primary hover:bg-dark-primary-container transition-colors duration-state-change">' +
+            '<span class="font-label text-label-sm">Ask Vision</span></button>' +
+        '</div>' +
+      '</div></article>';
+
+    others.forEach(function(id) {
+      html += '<article class="rounded-md bg-dark-surface-container border border-dark-outline-variant overflow-hidden">' +
+        '<div class="relative aspect-video cam-feed">' +
+          '<img src="/camera/' + id + rawParam + '" alt="Drone ' + id + ' camera">' +
+          '<div class="absolute top-gutter-xs left-gutter-xs right-gutter-xs flex items-center justify-between gap-gutter-xs">' +
+            '<span class="font-mono text-mono-sm bg-dark-surface-container text-dark-on-surface px-gutter-xs py-gutter-xs rounded-sm">D' + id + '</span>' +
+            '<button type="button" onclick="window._askVision(' + id + ')" class="px-gutter-xs py-gutter-xs rounded-sm bg-dark-primary text-dark-on-primary">' +
+              '<span class="font-label text-label-sm">Vision</span></button>' +
+          '</div>' +
+        '</div></article>';
+    });
+
+    c.innerHTML = html;
+  }
+
+  // ---- Logs ----
+  function addLog(tag, text, level) {
+    addLogEntry({ timestamp: Date.now()/1000, level: level||'info', source: tag, message: text });
+  }
+
+  function addLogEntry(entry) {
+    var body = document.getElementById('logs-body');
+    var d = new Date((entry.timestamp||Date.now()/1000) * 1000);
+    var t = d.toTimeString().slice(0,8);
+    var tagColors = { system:'text-dark-primary', operator:'text-success', nlp:'text-dark-secondary',
+      cv:'text-dark-tertiary', executor:'text-dark-primary', ca:'text-dark-error' };
+    var tagC = tagColors[entry.source] || 'text-dark-primary';
+    var bgMap = { error:'bg-dark-error-container', warning:'bg-warning-container' };
+    var rowBg = bgMap[entry.level] || 'bg-dark-surface-container-low';
+    var txtMap = { error:'text-dark-on-error-container', warning:'text-on-warning-container' };
+    var rowTxt = txtMap[entry.level] || '';
+
+    var row = document.createElement('div');
+    row.className = 'flex items-start gap-gutter-sm px-gutter-xs py-gutter-xs rounded-sm ' + rowBg;
+    row.innerHTML = '<span class="font-mono text-mono-sm shrink-0 ' + tagC + '">[' + (entry.source||'SYS').toUpperCase() + ']</span>' +
+      '<span class="font-mono text-mono-sm ' + (rowTxt || 'text-dark-on-surface') + '">' + t + ' ' + esc(entry.message) + '</span>';
+    body.insertBefore(row, body.firstChild);
+
+    while (body.children.length > 200) body.removeChild(body.lastChild);
+  }
+
+  // ---- Conversation Thread ----
+  function addConversation(text, response) {
+    var now = new Date().toTimeString().slice(0,8);
+    conversation.push({ text: text, response: response, time: now });
+
+    var thread = document.getElementById('nl-thread');
+    if (conversation.length === 1) thread.innerHTML = '';
+
+    var row = document.createElement('div');
+    row.className = 'flex items-start justify-between gap-gutter-md' + (conversation.length > 1 ? ' pt-gutter-xs border-t border-dark-outline-variant' : '');
+    row.innerHTML = '<div class="flex flex-col gap-gutter-xs">' +
+      '<span class="font-body text-body-sm text-dark-on-surface"><strong>Operator:</strong> “' + esc(text) + '”</span>' +
+      '<span class="font-mono text-mono-sm text-dark-primary">' + esc(response) + '</span></div>' +
+      '<span class="font-mono text-mono-sm text-dark-on-surface-variant tabular-nums shrink-0">' + now + '</span>';
+    thread.appendChild(row);
+    thread.scrollTop = thread.scrollHeight;
+
+    document.getElementById('thread-count').textContent = 'MEMORY: ' + conversation.length + ' TURNS';
+  }
+
+  // ---- Commands ----
+  function sendCommand(text) {
+    text = text.trim();
+    if (!text) return;
+
+    addLog('OPERATOR', text, 'info');
+
+    if (ws && ws.readyState === WebSocket.OPEN) {
+      ws.send(JSON.stringify({ type: 'command', text: text }));
+      addConversation(text, 'Processing...');
+    } else {
+      addLog('SYSTEM', 'Not connected to server', 'error');
+    }
+  }
+
+  function handleResult(data) {
+    if (data.status === 'error') {
+      addLog('NLP', 'Error: ' + (data.message||'unknown'), 'error');
+      return;
+    }
+
+    if (data.commands && data.commands.length > 0) {
+      data.commands.forEach(function(cmd) {
+        var info = '→ ' + cmd.mission_type;
+        if (cmd.assignment && cmd.assignment.drone_ids && cmd.assignment.drone_ids.length) {
+          info += ' [D' + cmd.assignment.drone_ids.join(',D') + ']';
+        }
+        if (cmd.altitude_agl_m) info += ' @ ' + cmd.altitude_agl_m + 'm';
+        addLog('NLP', info, 'info');
+      });
+    }
+
+    if (data.executed && data.executed.length > 0) {
+      data.executed.forEach(function(ex) {
+        if (ex.type === 'scene_analysis' && ex.description) {
+          document.getElementById('vision-badge').textContent = 'DRONE-0' + (ex.drone_id||'?');
+          document.getElementById('vision-badge').className = 'font-mono text-mono-sm text-dark-secondary bg-warning-container px-gutter-sm py-gutter-xs rounded-sm';
+          document.getElementById('vision-text').textContent = ex.description;
+          addLog('VISION', 'Drone ' + (ex.drone_id||'?') + ': ' + ex.description, 'info');
+        }
+        if (ex.mission_id) {
+          addLog('EXECUTOR', 'Mission ' + ex.mission_id + ': ' + ex.type + ' → D' + (ex.drones||[]).join(',D') + ' (' + (ex.waypoints||0) + ' WP)', 'info');
+        }
+      });
+    }
+
+    // Update last conversation entry response
+    if (conversation.length > 0 && data.commands && data.commands.length > 0) {
+      var last = document.getElementById('nl-thread').lastElementChild;
+      if (last) {
+        var resp = last.querySelector('.text-dark-primary');
+        if (resp) {
+          var parts = data.commands.map(function(c) {
+            var s = 'NLP → ' + c.mission_type;
+            if (c.assignment && c.assignment.drone_ids && c.assignment.drone_ids.length) s += '(D' + c.assignment.drone_ids.join(',D') + ')';
+            return s;
+          });
+          resp.textContent = parts.join('; ');
+          if (data.confidence) resp.textContent += ' [' + (data.confidence*100).toFixed(0) + '%]';
+        }
+      }
+    }
+  }
+
+  // ---- Helpers ----
+  function esc(s) { var d=document.createElement('div'); d.textContent=s; return d.innerHTML; }
+
+  // ---- Global handlers ----
+  window._sel = function(id) { selectedDrone = id; renderDroneCards(); renderCameraWall(); };
+  window._askVision = function(id) { sendCommand('Drone ' + id + ' what do you see?'); };
+
+  // ---- Event Listeners ----
+
+  // Command form
+  document.getElementById('nl-command-form').addEventListener('submit', function(e) {
+    e.preventDefault();
+    var inp = document.getElementById('nl-input');
+    sendCommand(inp.value);
+    inp.value = '';
+  });
+
+  // Quick commands
+  document.querySelectorAll('[data-quick-cmd]').forEach(function(btn) {
+    btn.addEventListener('click', function() {
+      var text = btn.getAttribute('data-quick-cmd');
+      document.getElementById('nl-input').value = text;
+      sendCommand(text);
+    });
+  });
+
+  // RTH button
+  document.getElementById('btn-rth-all').addEventListener('click', function() {
+    sendCommand('Return all drones to home immediately');
+  });
+
+  // YOLO toggle
+  document.getElementById('btn-yolo').addEventListener('click', function() {
+    yoloOn = !yoloOn;
+    this.querySelector('span').textContent = 'YOLO: ' + (yoloOn ? 'ON' : 'OFF');
+    renderCameraWall();
+  });
+
+  // Log toggle
+  document.getElementById('btn-logs').addEventListener('click', function() {
+    var expanded = this.getAttribute('aria-expanded') === 'true';
+    this.setAttribute('aria-expanded', String(!expanded));
+    document.getElementById('logs-body').classList.toggle('hidden', expanded);
+    document.getElementById('logs-chevron').textContent = expanded ? 'chevron_right' : 'expand_more';
+  });
+
+  // Voice (browser Speech API)
+  var recognition = null;
+  if ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window) {
+    var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    recognition = new SR();
+    recognition.continuous = false;
+    recognition.interimResults = true;
+    recognition.lang = 'en-US';
+    recognition.onresult = function(e) {
+      var t = Array.from(e.results).map(function(r){return r[0].transcript}).join('');
+      document.getElementById('nl-input').value = t;
+      if (e.results[0].isFinal) sendCommand(t);
+    };
+    recognition.onend = function() {
+      var btn = document.getElementById('btn-mic');
+      btn.classList.remove('bg-dark-error','text-dark-on-error');
+      btn.classList.add('bg-dark-surface-container-low','text-dark-primary');
+    };
+  }
+
+  document.getElementById('btn-mic').addEventListener('click', function() {
+    if (!recognition) { addLog('SYSTEM','Voice not supported in this browser','warning'); return; }
+    var active = this.classList.contains('bg-dark-error');
+    if (active) {
+      recognition.stop();
+    } else {
+      this.classList.remove('bg-dark-surface-container-low','text-dark-primary');
+      this.classList.add('bg-dark-error','text-dark-on-error');
+      recognition.start();
+      document.getElementById('nl-input').placeholder = 'Listening for voice command...';
     }
   });
 
-  // Drones
-  drones.forEach((d, i) => {
-    const px = cx + d.x * scale;
-    const py = cy - d.y * scale; // NED: y-north is up on screen
-    const color = DRONE_COLORS[i % DRONE_COLORS.length];
-    const isSelected = selectedDrone === d.drone_id;
-
-    // Trail shadow
-    ctx.beginPath();
-    ctx.arc(px, py, isSelected ? 10 : 7, 0, Math.PI * 2);
-    ctx.fillStyle = color + '30';
-    ctx.fill();
-
-    // Velocity vector
-    if (d.vx !== 0 || d.vy !== 0) {
-      ctx.beginPath();
-      ctx.moveTo(px, py);
-      ctx.lineTo(px + d.vx * scale * 2, py - d.vy * scale * 2);
-      ctx.strokeStyle = color + '80';
-      ctx.lineWidth = 1.5;
-      ctx.stroke();
+  // Panel resizers
+  (function() {
+    var grid = document.getElementById('workspace-grid');
+    function attach(handle, side) {
+      if (!handle || !grid) return;
+      handle.addEventListener('pointerdown', function(e) {
+        e.preventDefault();
+        handle.setPointerCapture(e.pointerId);
+        var rect = grid.getBoundingClientRect();
+        function onMove(ev) {
+          if (side === 'left') grid.style.setProperty('--left-col', Math.min(440,Math.max(240,ev.clientX-rect.left-24))+'px');
+          else grid.style.setProperty('--right-col', Math.min(540,Math.max(320,rect.right-ev.clientX-24))+'px');
+        }
+        function onUp() { window.removeEventListener('pointermove',onMove); window.removeEventListener('pointerup',onUp); }
+        window.addEventListener('pointermove',onMove);
+        window.addEventListener('pointerup',onUp);
+      });
     }
+    attach(document.getElementById('resizer-left'), 'left');
+    attach(document.getElementById('resizer-right'), 'right');
+  })();
 
-    // Heading indicator
-    const hx = px + Math.cos(d.heading_rad) * 14;
-    const hy = py - Math.sin(d.heading_rad) * 14;
-    ctx.beginPath();
-    ctx.moveTo(px, py);
-    ctx.lineTo(hx, hy);
-    ctx.strokeStyle = color;
-    ctx.lineWidth = 2;
-    ctx.stroke();
-
-    // Drone body
-    ctx.beginPath();
-    ctx.arc(px, py, isSelected ? 6 : 4, 0, Math.PI * 2);
-    ctx.fillStyle = color;
-    ctx.fill();
-
-    // Label
-    ctx.fillStyle = color;
-    ctx.font = `${isSelected ? 'bold ' : ''}11px monospace`;
-    ctx.fillText(`D${d.drone_id}`, px + 10, py - 6);
-    ctx.fillStyle = '#94a3b8';
-    ctx.font = '9px monospace';
-    ctx.fillText(`${d.alt_agl_m.toFixed(0)}m`, px + 10, py + 6);
-  });
-
-  requestAnimationFrame(drawMap);
-}
-
-// --- Clock ---
-function updateClock() {
-  const now = new Date();
-  document.getElementById('clock').textContent =
-    now.toLocaleTimeString('en-US', { hour12: false }) + ' UTC' + (-(now.getTimezoneOffset()/60));
-  setTimeout(updateClock, 1000);
-}
-
-// --- Camera Feed ---
-let activeCameras = [];
-let currentCamera = null;
-
-function switchCamera(droneId) {
-  currentCamera = droneId;
-  const feed = document.getElementById('camFeed');
-  const noSignal = document.getElementById('noSignalMsg');
-  const label = document.getElementById('camLabel');
-
-  feed.src = `/camera/${droneId}`;
-  feed.style.display = 'block';
-  noSignal.style.display = 'none';
-  label.textContent = `CAM ${droneId}`;
-  label.className = 'cam-label';
-
-  renderCamControls();
-}
-
-function renderCamControls() {
-  const container = document.getElementById('camControls');
-  const expandBtn = `<button class="cam-btn" onclick="toggleCamSize(event)" title="Toggle size">&#x26F6;</button>`;
-  const camBtns = activeCameras.map(id =>
-    `<button class="cam-btn ${currentCamera === id ? 'active' : ''}"
-             onclick="switchCamera(${id}); event.stopPropagation();">${id}</button>`
-  ).join('');
-  container.innerHTML = camBtns + expandBtn;
-}
-
-function toggleCamSize(e) {
-  e.stopPropagation();
-  document.getElementById('cameraOverlay').classList.toggle('expanded');
-}
-
-function pollCameras() {
-  fetch('/api/cameras')
-    .then(r => r.json())
-    .then(data => {
-      const prev = activeCameras.length;
-      activeCameras = data.cameras || [];
-      if (activeCameras.length > 0 && !currentCamera) {
-        switchCamera(activeCameras[0]);
-      }
-      if (activeCameras.length !== prev) {
-        renderCamControls();
-      }
-    })
-    .catch(() => {});
-  setTimeout(pollCameras, 3000);
-}
-
-document.getElementById('cameraOverlay').addEventListener('click', () => {
-  toggleCamSize({stopPropagation: () => {}});
-});
-
-// --- Init ---
-connectWS();
-drawMap();
-updateClock();
-pollCameras();
+  // ---- Init ----
+  connectWS();
+  pollCameras();
+})();
 </script>
-</body>
-</html>
+</body></html>

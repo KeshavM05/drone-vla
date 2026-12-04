@@ -364,11 +364,11 @@ async def api_command(body: dict):
 
 
 @app.get("/camera/{drone_id}")
-async def camera_stream(drone_id: int):
+async def camera_stream(drone_id: int, raw: bool = False):
     async def generate():
         while True:
             frame = None
-            if bridge._detector:
+            if not raw and bridge._detector:
                 frame = bridge._detector.get_annotated_frame(drone_id)
             if frame is None and bridge._camera:
                 frame = bridge._camera.get_frame(drone_id)
