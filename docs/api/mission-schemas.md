@@ -52,6 +52,10 @@ Wrapper returned by the intent parser containing one or more commands from a sin
 | `return_to_home` | Command drones to return to launch positions |
 | `takeoff` | Arm and take off to specified altitude |
 | `land` | Land at current position |
+| `loiter` | Hold current position |
+| `scene_analysis` | Claude Vision camera analysis |
+| `set_heading` | Rotate drone to specific heading |
+| `precision_land` | Vision-guided landing on colored marker |
 
 ### FormationType
 
@@ -109,3 +113,18 @@ Replaced Voronoi decomposition + arc sweeps with a clean **boustrophedon (lawnmo
 ### speed_ms Validation
 
 Minimum changed from `0.5` to `0.0` to support loiter (zero speed).
+
+## Updates (Day 7)
+
+### New Mission Types
+
+- **`scene_analysis`** — Triggers Claude Vision to analyze a drone's camera frame. Returns a text description of what the camera sees.
+- **`set_heading`** — Rotates a drone to a specific compass heading (0=N, 90=E, 180=S, 270=W). Uses `heading_deg` field. Heading persists via `_hold_yaw` dict in SwarmManager.
+- **`precision_land`** — Vision-guided precision landing on a colored marker. Uses PID visual servoing to center over the marker and descend. Uses `target_color` field.
+
+### New Fields
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `heading_deg` | `float` (0–360) | Target heading for `set_heading` |
+| `target_color` | `str` | Marker color for `precision_land` (blue, orange, red, yellow) |

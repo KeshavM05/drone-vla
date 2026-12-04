@@ -135,3 +135,6 @@ During waypoint navigation, the swarm manager computes `atan2(target_y - pos_y, 
 | `formation_flight` | "form a triangle" | Computed formation positions |
 | `point_inspection` | "inspect the warehouse" | Orbital path around target |
 | `return_to_home` | "RTH", "come home" | Return and land at origin |
+| `scene_analysis` | "what do you see?" | Claude Vision camera analysis |
+| `set_heading` | "yaw to 180", "face north" | Rotate to specific heading |
+| `precision_land` | "land on the blue marker" | PID visual servoing to colored marker |

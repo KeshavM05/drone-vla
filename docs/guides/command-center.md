@@ -133,6 +133,8 @@ By default, only drone 1 uses the camera model (`x500_mono_cam_45`). Drones 2-3 
 | `/api/command` | POST | Submit a text command for NLP parsing |
 | `/camera/{drone_id}` | GET | MJPEG camera stream for a drone |
 | `/api/cameras` | GET | List of drone IDs with active cameras |
+| `/api/stats` | GET | System stats (CPU, GPU, RAM, disk) |
+| `/api/detections/{drone_id}` | GET | Current YOLO + color detections |
 
 ## Source Files
 
@@ -170,8 +172,20 @@ The world name in the SDF (`<world name="sar_village">`) must match the `PX4_GZ_
 | "patrol the village perimeter" | Perimeter patrol divided among available drones |
 | "form a triangle" | Formation flight with computed positions |
 
+### New Commands (Day 7)
+
+| Command | What Happens |
+|---------|-------------|
+| "drone 1 yaw to 180" | Rotates drone to face south, holds heading |
+| "drone 1 face north" | SET_HEADING to 0 degrees |
+| "what do you see?" | Claude Vision analyzes drone 1's camera feed |
+| "land on the blue marker" | Precision land using visual servoing PID |
+| "precision land on the orange marker" | Visual servo to orange marker |
+
 ### Tips
 - Follow-up commands carry context ("within 100m" after a search command)
 - The NLP knows the village layout — say "the warehouse" or "the tower" instead of GPS coords
-- Camera feed is from drone 1 only (45-degree forward-down angle)
+- Both drones now have cameras (45-degree forward-down angle)
 - Drones face toward their next waypoint so camera shows what's ahead
+- YOLO toggle switches between annotated (bounding boxes) and raw camera feeds
+- System monitor in left rail shows CPU/GPU/RAM/disk usage

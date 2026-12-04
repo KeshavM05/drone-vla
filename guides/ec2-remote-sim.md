@@ -51,6 +51,30 @@ pkill -f "px4.*-i [0-9]"; pkill -f "gz sim"; pkill -f MicroXRCEAgent
 - **Storage:** 200GB gp3
 - **Ports open:** 22 (SSH), 8080 (Command Center), 8443 (DCV)
 
+## Gotchas
+
+### Python 3.10 required for ROS2
+The Deep Learning AMI defaults to Python 3.11, but ROS2 Humble needs 3.10. Always use `python3.10` to run the Command Center:
+```bash
+python3.10 ~/drone-vla/scripts/start_command_center.py --live --drones 2 --port 8080
+```
+
+### Custom camera model
+The `x500_mono_cam_45` model (45-degree forward-down camera) is custom. It must exist at:
+```
+~/PX4-Autopilot/Tools/simulation/gz/models/x500_mono_cam_45/model.sdf
+```
+If missing, copy from your local machine or symlink from the drone-vla project.
+
+### GPU X display for Gazebo cameras
+Gazebo camera sensors need GPU rendering. Start a GPU-accelerated X server before the sim:
+```bash
+sudo nvidia-xconfig --preserve-busid --enable-all-gpus
+sudo nohup X :0 -config /etc/X11/xorg.conf > /dev/null 2>&1 &
+export DISPLAY=:0
+```
+Without this, Gazebo runs physics but cameras produce no images.
+
 ## Cost Warning
 
 This instance costs ~$1.21/hr. **Stop it when you're not using it:**
