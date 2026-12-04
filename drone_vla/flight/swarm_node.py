@@ -75,6 +75,7 @@ class SwarmManager(Node):
         self.state = SwarmState.INITIALIZING
         self._state_start = time.time()
         self._tasks: dict[int, DroneTask] = {}
+        self._hold_yaw: dict[int, float] = {}
         self._tick_count = 0
         self._armed_sent = False
         self.home_lat = home_lat
@@ -184,10 +185,11 @@ class SwarmManager(Node):
                     d.publish_current_target()
             else:
                 z = self.ca.assigned_altitude_ned(d.id)
+                yaw = self._hold_yaw.get(d.id, float("nan"))
                 if d.pos.valid:
-                    d.publish_trajectory(d.pos.x, d.pos.y, z)
+                    d.publish_trajectory(d.pos.x, d.pos.y, z, yaw)
                 else:
-                    d.publish_trajectory(0.0, 0.0, z)
+                    d.publish_trajectory(0.0, 0.0, z, yaw)
 
     def _handle_landing(self):
         if self._elapsed() < 0.5:
@@ -243,9 +245,8 @@ class SwarmManager(Node):
         if not drone:
             return
         yaw_rad = math.radians(heading_deg) % (2 * math.pi)
-        # Convert from compass (0=N, 90=E) to NED frame (0=N, positive clockwise)
-        # PX4 NED yaw: 0=N, pi/2=E, pi=S, -pi/2=W
         ned_yaw = yaw_rad if yaw_rad <= math.pi else yaw_rad - 2 * math.pi
+        self._hold_yaw[drone_id] = ned_yaw
         z = self.ca.assigned_altitude_ned(drone_id)
         drone.publish_trajectory(drone.pos.x, drone.pos.y, z, ned_yaw)
         self._tasks.pop(drone_id, None)
