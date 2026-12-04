@@ -8,7 +8,13 @@ tags:
 ---
 # Daily Log
 
-## Dec 4, 2026 - Day 7
+## Dec 4, 2026 - Day 7 (continued)
+
+**Plan:** Bug fixes, new commands, visual servoing, EC2 GPU setup
+**Actual:** Fixed 5 bugs: drone returning to origin after task completion (idle loop sent to 0,0), yaw being overwritten by idle loop (added `_hold_yaw` dict), YOLO toggle killing cameras (browser connection limit fix), re-takeoff after landing (handle LANDING/LANDED in `command_takeoff`), and camera labels. Added SET_HEADING command end-to-end (NLP + swarm). Added system monitor panel (CPU/GPU/RAM/disk via psutil). Built visual servoing module (`cv/visual_servo.py`) with PID controller for precision landing on colored markers — tracks blue/orange/red/yellow markers, computes NED corrections from pixel error, descends when centered, triggers land at 1.5m. Added PRECISION_LAND mission type. Set up EC2 g5.2xlarge GPU instance for remote sim (PX4 built, DCV + desktop in progress).
+**Blocked by:** EC2 stages 6-8 still running (DCV, desktop, project clone)
+
+## Dec 4, 2026 - Day 7 (UI)
 
 **Plan:** Integrate AegisSwarm Stitch UI redesign into Command Center
 **Actual:** Replaced the basic canvas-based Command Center UI with a polished 3-column operator workspace built from the user's Stitch design. Left rail: dynamic drone fleet cards with live telemetry (ALT/SPD/HDG, GPS, waypoint progress), collision avoidance matrix. Center: SVG tactical map with drone markers, heading arrows, avoidance rings, and proximity vectors; NL command console with conversation history, quick command chips, voice input. Right rail: MJPEG camera wall with spotlight + secondary feeds and Ask Vision buttons, Claude Vision analysis card, collapsible system logs. All data streams live via WebSocket. Added `raw` query param to camera endpoint so YOLO toggle switches between annotated and raw frames. Also removed unsafe re-arm logic from takeoff command (was re-arming in LANDING/LANDED/IN_FLIGHT states).

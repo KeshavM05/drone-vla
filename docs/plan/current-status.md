@@ -12,6 +12,15 @@ Last updated: 2026-11-26 (Day 6, detection pipeline)
 
 ## Recent Changes
 
+### Dec 4 - Visual Servoing + Precision Landing
+- **Visual servoing module**: `drone_vla/cv/visual_servo.py` — PID controller for centering over colored markers and descending to land
+- **PRECISION_LAND mission type**: NLP recognizes "land on the blue marker", "precision land on orange marker", etc.
+- **Swarm integration**: Visual servo ticks at 10Hz in `_handle_in_flight()`, reads detections, computes NED corrections
+- **Re-takeoff after landing**: `command_takeoff()` now handles LANDING/LANDED states (re-arms + offboard)
+- **SET_HEADING command**: Yaw/rotate drones to specific heading with persistent `_hold_yaw` dict
+- **System monitor**: Live CPU/GPU/RAM/disk stats in Command Center left rail
+- **EC2 GPU instance**: g5.2xlarge at 3.230.115.163 for remote sim (PX4 built, DCV setup in progress)
+
 ### Dec 4 - Day 7: Command Center UI Redesign
 - Replaced basic canvas UI with AegisSwarm 3-column operator workspace (Stitch design)
 - Left rail: fleet telemetry cards, collision avoidance matrix
