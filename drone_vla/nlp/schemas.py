@@ -19,6 +19,7 @@ class MissionType(str, Enum):
     LAND = "land"
     LOITER = "loiter"
     SCENE_ANALYSIS = "scene_analysis"
+    SET_HEADING = "set_heading"
 
 
 class FormationType(str, Enum):

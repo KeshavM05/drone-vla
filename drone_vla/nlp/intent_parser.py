@@ -63,10 +63,15 @@ Respond with ONLY valid JSON (no markdown, no explanation):
 
 MissionCommand fields:
 - mission_type: area_search | perimeter_patrol | formation_flight | point_inspection | \
-relay_station | return_to_home | takeoff | land | loiter | scene_analysis
+relay_station | return_to_home | takeoff | land | loiter | scene_analysis | set_heading
   scene_analysis: "what do you see?", "describe what's below", "analyze the scene", \
 "report what you see" — triggers camera frame analysis via Claude Vision. \
 Assign to the drone whose camera should be used (default: drone 1).
+  set_heading: "yaw to 180", "rotate 90 degrees", "face north", "spin 360", \
+"turn to heading 270" — rotates the drone to a specific heading. \
+Use heading_deg for the target heading (0=N, 90=E, 180=S, 270=W). \
+For relative rotation ("rotate 90 degrees right"), compute absolute heading from current state if available, \
+otherwise set heading_deg to the rotation amount and add "relative" in raw_intent.
 - assignment: {"drone_ids": [int], "group_name": str|null}
 - search_polygon: [{"lat": float, "lon": float}, ...] — for area_search
 - perimeter_polygon: [{"lat": float, "lon": float}, ...] — for perimeter_patrol

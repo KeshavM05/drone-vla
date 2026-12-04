@@ -235,6 +235,21 @@ class SwarmManager(Node):
                 if drone:
                     drone.command_land()
 
+    def command_yaw(self, drone_id: int, heading_deg: float):
+        drone = next((d for d in self.drones if d.id == drone_id), None)
+        if not drone:
+            return
+        yaw_rad = math.radians(heading_deg) % (2 * math.pi)
+        # Convert from compass (0=N, 90=E) to NED frame (0=N, positive clockwise)
+        # PX4 NED yaw: 0=N, pi/2=E, pi=S, -pi/2=W
+        ned_yaw = yaw_rad if yaw_rad <= math.pi else yaw_rad - 2 * math.pi
+        z = self.ca.assigned_altitude_ned(drone_id)
+        drone.publish_trajectory(drone.pos.x, drone.pos.y, z, ned_yaw)
+        self._tasks.pop(drone_id, None)
+        self.get_logger().info(
+            f"Drone {drone_id}: yaw to {heading_deg:.0f}° (NED {math.degrees(ned_yaw):.0f}°)"
+        )
+
     def command_hold(self):
         for d in self.drones:
             if d.pos.valid:
