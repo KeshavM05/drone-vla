@@ -187,6 +187,20 @@ globalThis.tailwind.config = {
             <span class="font-mono text-mono-sm text-dark-primary">RPO VECTOR ACTIVE</span>
           </div>
         </article>
+
+        <!-- System Monitor -->
+        <article class="shrink-0 rounded-md bg-dark-surface-container border border-dark-outline-variant overflow-hidden flex flex-col">
+          <button id="btn-sysmon" type="button" aria-expanded="true" class="w-full px-gutter-md py-gutter-sm bg-dark-surface-container-low border-b border-dark-outline-variant flex items-center justify-between gap-gutter-sm">
+            <div class="flex items-center gap-gutter-xs">
+              <span class="material-symbols-outlined text-title-sm text-dark-secondary">monitoring</span>
+              <span class="font-title text-title-sm text-dark-on-surface">System Monitor</span>
+            </div>
+            <span id="sysmon-chevron" class="material-symbols-outlined text-title-sm text-dark-on-surface-variant">expand_more</span>
+          </button>
+          <div id="sysmon-body" class="p-gutter-sm flex flex-col gap-gutter-xs">
+            <div class="font-mono text-mono-sm text-dark-on-surface-variant">Loading...</div>
+          </div>
+        </article>
       </aside>
 
       <!-- Left Resizer -->
@@ -808,6 +822,90 @@ globalThis.tailwind.config = {
     document.getElementById('vision-body').classList.toggle('hidden', expanded);
     document.getElementById('vision-chevron').textContent = expanded ? 'chevron_right' : 'expand_more';
   });
+
+  // System monitor toggle
+  document.getElementById('btn-sysmon').addEventListener('click', function() {
+    var expanded = this.getAttribute('aria-expanded') === 'true';
+    this.setAttribute('aria-expanded', String(!expanded));
+    document.getElementById('sysmon-body').classList.toggle('hidden', expanded);
+    document.getElementById('sysmon-chevron').textContent = expanded ? 'chevron_right' : 'expand_more';
+  });
+
+  // System stats polling
+  function pollStats() {
+    fetch('/api/stats').then(function(r){return r.json()}).then(function(s) {
+      var body = document.getElementById('sysmon-body');
+
+      function bar(pct, color) {
+        return '<div class="w-full h-1.5 rounded-full bg-dark-surface-container-high overflow-hidden">' +
+          '<div class="h-full rounded-full" style="width:' + Math.min(100,pct) + '%;background:' + color + '"></div></div>';
+      }
+      function colorForPct(p) { return p > 85 ? '#EF4444' : p > 60 ? '#F59E0B' : '#22C55E'; }
+
+      var html = '';
+
+      // CPU
+      html += '<div class="flex items-center justify-between"><span class="font-mono text-mono-sm text-dark-on-surface-variant">CPU</span>' +
+        '<span class="font-mono text-mono-sm tabular-nums text-dark-on-surface">' + s.cpu_pct.toFixed(0) + '% (' + s.cpu_count + ' cores)</span></div>' +
+        bar(s.cpu_pct, colorForPct(s.cpu_pct));
+
+      // Memory
+      html += '<div class="flex items-center justify-between mt-gutter-xs"><span class="font-mono text-mono-sm text-dark-on-surface-variant">RAM</span>' +
+        '<span class="font-mono text-mono-sm tabular-nums text-dark-on-surface">' + s.mem_used_gb + ' / ' + s.mem_total_gb + ' GB</span></div>' +
+        bar(s.mem_pct, colorForPct(s.mem_pct));
+
+      // Disk
+      var diskPct = ((s.disk_used_gb / s.disk_total_gb) * 100);
+      html += '<div class="flex items-center justify-between mt-gutter-xs"><span class="font-mono text-mono-sm text-dark-on-surface-variant">DISK</span>' +
+        '<span class="font-mono text-mono-sm tabular-nums text-dark-on-surface">' + s.disk_free_gb + ' GB free</span></div>' +
+        bar(diskPct, colorForPct(diskPct));
+
+      // GPU
+      if (s.gpu) {
+        var gpuMemPct = (s.gpu.mem_used_mb / s.gpu.mem_total_mb) * 100;
+        html += '<div class="flex items-center justify-between mt-gutter-xs"><span class="font-mono text-mono-sm text-dark-on-surface-variant">GPU</span>' +
+          '<span class="font-mono text-mono-sm tabular-nums text-dark-on-surface">' + s.gpu.util_pct.toFixed(0) + '% · ' + s.gpu.temp_c.toFixed(0) + '°C</span></div>' +
+          bar(s.gpu.util_pct, colorForPct(s.gpu.util_pct));
+        html += '<div class="flex items-center justify-between mt-gutter-xs"><span class="font-mono text-mono-sm text-dark-on-surface-variant">VRAM</span>' +
+          '<span class="font-mono text-mono-sm tabular-nums text-dark-on-surface">' + (s.gpu.mem_used_mb/1024).toFixed(1) + ' / ' + (s.gpu.mem_total_mb/1024).toFixed(1) + ' GB</span></div>' +
+          bar(gpuMemPct, colorForPct(gpuMemPct));
+      } else {
+        html += '<div class="flex items-center justify-between mt-gutter-xs"><span class="font-mono text-mono-sm text-dark-on-surface-variant">GPU</span>' +
+          '<span class="font-mono text-mono-sm text-dark-on-surface-variant">N/A</span></div>';
+      }
+
+      // PX4 processes
+      if (s.px4_procs && s.px4_procs.length > 0) {
+        html += '<div class="mt-gutter-xs pt-gutter-xs border-t border-dark-outline-variant">';
+        html += '<span class="font-mono text-mono-sm text-dark-primary">PX4 (' + s.px4_procs.length + ')</span>';
+        s.px4_procs.forEach(function(p) {
+          html += '<div class="flex items-center justify-between"><span class="font-mono text-mono-sm text-dark-on-surface-variant">PID ' + p.pid + '</span>' +
+            '<span class="font-mono text-mono-sm tabular-nums text-dark-on-surface">' + (p.cpu||0).toFixed(0) + '% · ' + (p.mem_mb||0).toFixed(0) + 'MB</span></div>';
+        });
+        html += '</div>';
+      }
+
+      // Gazebo processes
+      if (s.gz_procs && s.gz_procs.length > 0) {
+        html += '<div class="mt-gutter-xs pt-gutter-xs border-t border-dark-outline-variant">';
+        html += '<span class="font-mono text-mono-sm text-dark-secondary">Gazebo (' + s.gz_procs.length + ')</span>';
+        s.gz_procs.forEach(function(p) {
+          html += '<div class="flex items-center justify-between"><span class="font-mono text-mono-sm text-dark-on-surface-variant">' + (p.name||'gz').substring(0,16) + '</span>' +
+            '<span class="font-mono text-mono-sm tabular-nums text-dark-on-surface">' + (p.cpu||0).toFixed(0) + '% · ' + (p.mem_mb||0).toFixed(0) + 'MB</span></div>';
+        });
+        html += '</div>';
+      }
+
+      // Total processes
+      html += '<div class="mt-gutter-xs pt-gutter-xs border-t border-dark-outline-variant flex items-center justify-between">' +
+        '<span class="font-mono text-mono-sm text-dark-on-surface-variant">TOTAL PROCS</span>' +
+        '<span class="font-mono text-mono-sm tabular-nums text-dark-on-surface">' + s.proc_count + '</span></div>';
+
+      body.innerHTML = html;
+    }).catch(function(){});
+    setTimeout(pollStats, 2000);
+  }
+  pollStats();
 
   // Voice (browser Speech API)
   var recognition = null;

@@ -400,6 +400,65 @@ async def api_detections(drone_id: int):
     return JSONResponse({"drone_id": drone_id, "detections": []})
 
 
+@app.get("/api/stats")
+async def api_stats():
+    import psutil
+    import shutil
+
+    cpu_pct = psutil.cpu_percent(interval=0)
+    mem = psutil.virtual_memory()
+    disk = shutil.disk_usage("/")
+
+    gpu_info: Optional[dict] = None
+    try:
+        import subprocess
+        out = subprocess.check_output(
+            ["nvidia-smi", "--query-gpu=utilization.gpu,memory.used,memory.total,temperature.gpu",
+             "--format=csv,noheader,nounits"],
+            timeout=2, text=True,
+        ).strip()
+        parts = [p.strip() for p in out.split(",")]
+        gpu_info = {
+            "util_pct": float(parts[0]),
+            "mem_used_mb": float(parts[1]),
+            "mem_total_mb": float(parts[2]),
+            "temp_c": float(parts[3]),
+        }
+    except Exception:
+        pass
+
+    proc_count = 0
+    px4_procs = []
+    gz_procs = []
+    try:
+        for p in psutil.process_iter(["pid", "name", "cpu_percent", "memory_info"]):
+            proc_count += 1
+            n = p.info["name"] or ""
+            if "px4" in n.lower():
+                px4_procs.append({"pid": p.info["pid"], "cpu": p.info["cpu_percent"],
+                                  "mem_mb": (p.info["memory_info"].rss if p.info["memory_info"] else 0) / 1048576})
+            elif "gz" in n.lower() or "ruby" in n.lower():
+                gz_procs.append({"pid": p.info["pid"], "name": n, "cpu": p.info["cpu_percent"],
+                                 "mem_mb": (p.info["memory_info"].rss if p.info["memory_info"] else 0) / 1048576})
+    except Exception:
+        pass
+
+    return JSONResponse({
+        "cpu_pct": cpu_pct,
+        "cpu_count": psutil.cpu_count(),
+        "mem_used_gb": round(mem.used / 1073741824, 1),
+        "mem_total_gb": round(mem.total / 1073741824, 1),
+        "mem_pct": mem.percent,
+        "disk_used_gb": round(disk.used / 1073741824, 1),
+        "disk_total_gb": round(disk.total / 1073741824, 1),
+        "disk_free_gb": round((disk.total - disk.used) / 1073741824, 1),
+        "gpu": gpu_info,
+        "px4_procs": px4_procs,
+        "gz_procs": gz_procs,
+        "proc_count": proc_count,
+    })
+
+
 def run(host: str = "0.0.0.0", port: int = 8080):
     import uvicorn
     uvicorn.run(app, host=host, port=port, log_level="info")
