@@ -89,7 +89,7 @@ globalThis.tailwind.config = {
   <style>
     .material-symbols-outlined { display:inline-block; width:1em; height:1em; line-height:1!important; overflow:hidden; white-space:nowrap; direction:ltr; vertical-align:middle; }
     @media (min-width:1024px) {
-      #workspace-grid { grid-template-columns: var(--left-col,280px) 10px minmax(0,1fr) 10px var(--right-col,440px); }
+      #workspace-grid { grid-template-columns: var(--left-col,280px) 10px minmax(0,1fr) 10px var(--right-col,520px); }
     }
     ::-webkit-scrollbar { width:4px; }
     ::-webkit-scrollbar-track { background:transparent; }
@@ -198,7 +198,7 @@ globalThis.tailwind.config = {
       <section aria-label="Tactical map and command dock" class="flex flex-col gap-gutter-md h-full min-w-0 min-h-0 overflow-hidden">
 
         <!-- Tactical Map -->
-        <div class="shrink rounded-md bg-dark-surface-container border border-dark-outline-variant overflow-hidden flex flex-col" style="flex:0 1 45%">
+        <div class="shrink rounded-md bg-dark-surface-container border border-dark-outline-variant overflow-hidden flex flex-col" style="flex:2 1 0%">
           <div class="shrink-0 px-gutter-md py-gutter-sm border-b border-dark-outline-variant flex items-center justify-between gap-gutter-sm">
             <div class="flex items-center gap-gutter-sm">
               <span class="material-symbols-outlined text-title-md text-dark-primary">map</span>
@@ -235,7 +235,7 @@ globalThis.tailwind.config = {
         </div>
 
         <!-- NL Command Console -->
-        <article class="flex-1 min-h-[180px] rounded-md bg-dark-surface-container border border-dark-outline-variant p-gutter-sm flex flex-col justify-between gap-gutter-xs">
+        <article class="rounded-md bg-dark-surface-container border border-dark-outline-variant p-gutter-sm flex flex-col justify-between gap-gutter-xs" style="flex:1 1 0%">
           <header class="flex items-center justify-between gap-gutter-sm">
             <div class="flex items-center gap-gutter-sm">
               <span class="material-symbols-outlined text-title-md text-dark-primary">forum</span>
@@ -275,7 +275,7 @@ globalThis.tailwind.config = {
             </button>
             <label class="flex-1 min-w-0 relative flex items-center">
               <span class="material-symbols-outlined absolute left-gutter-md text-dark-primary text-title-md">terminal</span>
-              <input id="nl-input" type="text" placeholder="Speak or type a command (e.g. 'Have drone 1 orbit at 40m')..." class="w-full rounded bg-dark-surface-container border border-dark-outline-variant pl-10 pr-gutter-md py-gutter-sm text-body-md text-dark-on-surface placeholder:text-dark-on-surface-variant focus:border-dark-primary focus:ring-1 focus:ring-dark-primary">
+              <input id="nl-input" type="text" placeholder="Speak or type a command (e.g. 'Have drone 1 orbit at 40m')..." class="w-full rounded bg-dark-surface-container border border-dark-outline-variant pl-10 pr-gutter-md py-gutter-md text-title-md text-dark-on-surface placeholder:text-dark-on-surface-variant focus:border-dark-primary focus:ring-1 focus:ring-dark-primary">
             </label>
             <button type="submit" class="inline-flex items-center justify-center gap-gutter-xs h-10 px-gutter-lg shrink-0 rounded bg-dark-primary text-dark-on-primary hover:bg-dark-primary-container transition-colors duration-state-change">
               <span class="font-label text-label-lg">Send</span>
@@ -308,20 +308,23 @@ globalThis.tailwind.config = {
           </div>
         </div>
 
-        <!-- Claude Vision Analysis -->
-        <article class="shrink-0 rounded-md bg-dark-surface-container border border-dark-outline-variant p-gutter-md flex flex-col gap-gutter-sm">
-          <header class="flex items-center justify-between gap-gutter-sm">
+        <!-- Claude Vision Analysis (collapsible) -->
+        <article class="shrink-0 rounded-md bg-dark-surface-container border border-dark-outline-variant overflow-hidden flex flex-col">
+          <button id="btn-vision" type="button" aria-expanded="true" class="w-full px-gutter-md py-gutter-sm bg-dark-surface-container-low border-b border-dark-outline-variant flex items-center justify-between gap-gutter-sm">
             <div class="flex items-center gap-gutter-xs">
               <span class="material-symbols-outlined text-title-md text-dark-primary">visibility</span>
-              <h3 class="font-title text-title-md text-dark-on-surface">Claude Vision Analysis</h3>
+              <span class="font-title text-title-sm text-dark-on-surface">Claude Vision Analysis</span>
             </div>
-            <span id="vision-badge" class="font-mono text-mono-sm text-dark-on-surface-variant bg-dark-surface-container-high px-gutter-sm py-gutter-xs rounded-sm">
-              NO DATA
-            </span>
-          </header>
-          <p id="vision-text" class="font-body text-body-md text-dark-on-surface-variant text-pretty">
-            Click "Ask Vision" on a camera feed to analyze the scene with Claude.
-          </p>
+            <div class="flex items-center gap-gutter-sm">
+              <span id="vision-badge" class="font-mono text-mono-sm text-dark-on-surface-variant bg-dark-surface-container-high px-gutter-sm py-gutter-xs rounded-sm">NO DATA</span>
+              <span id="vision-chevron" class="material-symbols-outlined text-title-sm text-dark-on-surface-variant">expand_more</span>
+            </div>
+          </button>
+          <div id="vision-body" class="p-gutter-md max-h-[200px] overflow-y-auto">
+            <div id="vision-text" class="font-body text-body-sm text-dark-on-surface-variant text-pretty prose-invert">
+              Click "Ask Vision" on a camera feed to analyze the scene with Claude.
+            </div>
+          </div>
         </article>
 
         <!-- System Logs -->
@@ -607,22 +610,18 @@ globalThis.tailwind.config = {
     var html = '<article class="col-span-2 rounded-md bg-dark-surface-container border border-dark-outline-variant overflow-hidden">' +
       '<div class="relative cam-feed" style="height:clamp(140px,26vh,300px)">' +
         '<img data-cam-id="' + spotId + '" src="/camera/' + spotId + rawParam + '" alt="Drone ' + spotId + ' camera">' +
-        '<div class="absolute top-gutter-sm left-gutter-sm right-gutter-sm flex items-center justify-between gap-gutter-xs">' +
-          '<span class="font-mono text-mono-sm bg-dark-surface-container text-dark-on-surface px-gutter-sm py-gutter-xs rounded-sm">DRONE-0' + spotId + ' · SPOTLIGHT</span>' +
-          '<button type="button" onclick="window._askVision(' + spotId + ')" class="px-gutter-sm py-gutter-xs rounded-sm bg-dark-primary text-dark-on-primary hover:bg-dark-primary-container transition-colors duration-state-change">' +
-            '<span class="font-label text-label-sm">Ask Vision</span></button>' +
-        '</div>' +
+        '<span class="absolute bottom-gutter-sm left-gutter-sm font-mono text-mono-sm bg-dark-surface-container/80 text-dark-on-surface px-gutter-sm py-gutter-xs rounded-sm">D' + spotId + '</span>' +
+        '<button type="button" onclick="window._askVision(' + spotId + ')" class="absolute top-gutter-sm right-gutter-sm px-gutter-sm py-gutter-xs rounded-sm bg-dark-primary text-dark-on-primary hover:bg-dark-primary-container transition-colors duration-state-change">' +
+          '<span class="font-label text-label-sm">Ask Vision</span></button>' +
       '</div></article>';
 
     others.forEach(function(id) {
       html += '<article class="rounded-md bg-dark-surface-container border border-dark-outline-variant overflow-hidden cursor-pointer" onclick="window._sel(' + id + ')">' +
         '<div class="relative cam-feed" style="height:clamp(70px,12vh,140px)">' +
           '<img data-cam-id="' + id + '" src="/camera/' + id + rawParam + '" alt="Drone ' + id + ' camera">' +
-          '<div class="absolute top-gutter-xs left-gutter-xs right-gutter-xs flex items-center justify-between gap-gutter-xs">' +
-            '<span class="font-mono text-mono-sm bg-dark-surface-container text-dark-on-surface px-gutter-xs py-gutter-xs rounded-sm">D' + id + ' · click to spotlight</span>' +
-            '<button type="button" onclick="event.stopPropagation();window._askVision(' + id + ')" class="px-gutter-xs py-gutter-xs rounded-sm bg-dark-primary text-dark-on-primary">' +
-              '<span class="font-label text-label-sm">Vision</span></button>' +
-          '</div>' +
+          '<span class="absolute bottom-gutter-xs left-gutter-xs font-mono text-mono-sm bg-dark-surface-container/80 text-dark-on-surface px-gutter-xs py-gutter-xs rounded-sm">D' + id + '</span>' +
+          '<button type="button" onclick="event.stopPropagation();window._askVision(' + id + ')" class="absolute top-gutter-xs right-gutter-xs px-gutter-xs py-gutter-xs rounded-sm bg-dark-primary text-dark-on-primary">' +
+            '<span class="font-label text-label-sm">Vision</span></button>' +
         '</div></article>';
     });
 
@@ -710,9 +709,12 @@ globalThis.tailwind.config = {
     if (data.executed && data.executed.length > 0) {
       data.executed.forEach(function(ex) {
         if (ex.type === 'scene_analysis' && ex.description) {
-          document.getElementById('vision-badge').textContent = 'DRONE-0' + (ex.drone_id||'?');
+          document.getElementById('vision-badge').textContent = 'D' + (ex.drone_id||'?');
           document.getElementById('vision-badge').className = 'font-mono text-mono-sm text-dark-secondary bg-warning-container px-gutter-sm py-gutter-xs rounded-sm';
-          document.getElementById('vision-text').textContent = ex.description;
+          document.getElementById('vision-text').innerHTML = renderMarkdown(ex.description);
+          document.getElementById('vision-body').classList.remove('hidden');
+          document.getElementById('btn-vision').setAttribute('aria-expanded','true');
+          document.getElementById('vision-chevron').textContent = 'expand_more';
           addLog('VISION', 'Drone ' + (ex.drone_id||'?') + ': ' + ex.description, 'info');
         }
         if (ex.mission_id) {
@@ -741,6 +743,17 @@ globalThis.tailwind.config = {
 
   // ---- Helpers ----
   function esc(s) { var d=document.createElement('div'); d.textContent=s; return d.innerHTML; }
+
+  function renderMarkdown(text) {
+    var html = esc(text);
+    html = html.replace(/^### (.+)$/gm, '<h4 class="font-title text-title-sm text-dark-on-surface mt-gutter-sm mb-gutter-xs">$1</h4>');
+    html = html.replace(/^## (.+)$/gm, '<h3 class="font-title text-title-md text-dark-on-surface mt-gutter-sm mb-gutter-xs">$1</h3>');
+    html = html.replace(/^# (.+)$/gm, '<h3 class="font-title text-title-md text-dark-primary mt-gutter-sm mb-gutter-xs">$1</h3>');
+    html = html.replace(/\*\*(.+?)\*\*/g, '<strong class="text-dark-on-surface">$1</strong>');
+    html = html.replace(/\*(.+?)\*/g, '<em>$1</em>');
+    html = html.replace(/\n/g, '<br>');
+    return html;
+  }
 
   // ---- Global handlers ----
   window._sel = function(id) { selectedDrone = id; renderDroneCards(); renderCameraWall(); };
@@ -788,6 +801,14 @@ globalThis.tailwind.config = {
     document.getElementById('logs-chevron').textContent = expanded ? 'chevron_right' : 'expand_more';
   });
 
+  // Vision toggle
+  document.getElementById('btn-vision').addEventListener('click', function() {
+    var expanded = this.getAttribute('aria-expanded') === 'true';
+    this.setAttribute('aria-expanded', String(!expanded));
+    document.getElementById('vision-body').classList.toggle('hidden', expanded);
+    document.getElementById('vision-chevron').textContent = expanded ? 'chevron_right' : 'expand_more';
+  });
+
   // Voice (browser Speech API)
   var recognition = null;
   if ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window) {
@@ -832,7 +853,7 @@ globalThis.tailwind.config = {
         var rect = grid.getBoundingClientRect();
         function onMove(ev) {
           if (side === 'left') grid.style.setProperty('--left-col', Math.min(440,Math.max(240,ev.clientX-rect.left-24))+'px');
-          else grid.style.setProperty('--right-col', Math.min(600,Math.max(360,rect.right-ev.clientX-24))+'px');
+          else grid.style.setProperty('--right-col', Math.min(720,Math.max(400,rect.right-ev.clientX-24))+'px');
         }
         function onUp() { window.removeEventListener('pointermove',onMove); window.removeEventListener('pointerup',onUp); }
         window.addEventListener('pointermove',onMove);
