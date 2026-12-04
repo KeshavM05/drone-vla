@@ -463,6 +463,9 @@ globalThis.tailwind.config = {
       var speed = Math.sqrt((d.vx||0)*(d.vx||0) + (d.vy||0)*(d.vy||0));
       var hdg = ((d.heading_rad||0) * 180 / Math.PI + 360) % 360;
       var alt = (d.alt_agl_m||0).toFixed(1);
+      var hDist = Math.sqrt((d.x||0)*(d.x||0) + (d.y||0)*(d.y||0)).toFixed(1);
+      var nx = (d.x||0).toFixed(1);
+      var ny = (d.y||0).toFixed(1);
       var lat = (d.lat||0).toFixed(4);
       var lon = Math.abs(d.lon||0).toFixed(4);
       var lonD = (d.lon||0) >= 0 ? 'E' : 'W';
@@ -493,14 +496,15 @@ globalThis.tailwind.config = {
         '<div class="w-full h-1.5 rounded-full bg-dark-surface-container-high overflow-hidden">' +
           '<div class="h-full rounded-full" style="width:' + pct + '%;background:' + color + '"></div>' +
         '</div>' +
-        '<div class="grid grid-cols-3 gap-gutter-xs pt-gutter-xs border-t border-dark-outline-variant">' +
+        '<div class="grid grid-cols-4 gap-gutter-xs pt-gutter-xs border-t border-dark-outline-variant">' +
           '<div class="flex flex-col"><span class="font-label text-label-sm text-dark-on-surface-variant">ALT</span><span class="font-mono text-mono-md text-dark-on-surface tabular-nums">' + alt + 'm</span></div>' +
-          '<div class="flex flex-col"><span class="font-label text-label-sm text-dark-on-surface-variant">SPD</span><span class="font-mono text-mono-md text-dark-on-surface tabular-nums">' + speed.toFixed(1) + ' m/s</span></div>' +
+          '<div class="flex flex-col"><span class="font-label text-label-sm text-dark-on-surface-variant">SPD</span><span class="font-mono text-mono-md text-dark-on-surface tabular-nums">' + speed.toFixed(1) + '</span></div>' +
           '<div class="flex flex-col"><span class="font-label text-label-sm text-dark-on-surface-variant">HDG</span><span class="font-mono text-mono-md text-dark-on-surface tabular-nums">' + hdg.toFixed(0) + '°</span></div>' +
+          '<div class="flex flex-col"><span class="font-label text-label-sm text-dark-on-surface-variant">DIST</span><span class="font-mono text-mono-md text-dark-on-surface tabular-nums">' + hDist + 'm</span></div>' +
         '</div>' +
         '<div class="flex items-center justify-between pt-gutter-xs text-dark-on-surface-variant">' +
           '<span class="font-mono text-mono-sm tabular-nums">' + lat + '° N, ' + lon + '° ' + lonD + '</span>' +
-          '<span class="font-mono text-mono-sm text-dark-on-surface-variant tabular-nums">—</span>' +
+          '<span class="font-mono text-mono-sm tabular-nums">NED ' + nx + ', ' + ny + '</span>' +
         '</div></div>';
     }).join('');
   }
@@ -797,14 +801,18 @@ globalThis.tailwind.config = {
     sendCommand('Return all drones to home immediately');
   });
 
-  // YOLO toggle — update src on existing imgs, don't rebuild DOM
+  // YOLO toggle — stop old streams first to free connections, then reconnect
   document.getElementById('btn-yolo').addEventListener('click', function() {
     yoloOn = !yoloOn;
     this.querySelector('span').textContent = 'YOLO: ' + (yoloOn ? 'ON' : 'OFF');
-    document.querySelectorAll('#camera-wall img[data-cam-id]').forEach(function(img) {
-      var id = img.getAttribute('data-cam-id');
-      img.src = '/camera/' + id + (yoloOn ? '' : '?raw=true');
-    });
+    var imgs = document.querySelectorAll('#camera-wall img[data-cam-id]');
+    imgs.forEach(function(img) { img.src = ''; });
+    setTimeout(function() {
+      imgs.forEach(function(img) {
+        var id = img.getAttribute('data-cam-id');
+        img.src = '/camera/' + id + (yoloOn ? '' : '?raw=true');
+      });
+    }, 100);
   });
 
   // Log toggle
