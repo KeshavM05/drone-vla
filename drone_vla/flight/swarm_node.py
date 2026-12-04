@@ -184,7 +184,10 @@ class SwarmManager(Node):
                     d.publish_current_target()
             else:
                 z = self.ca.assigned_altitude_ned(d.id)
-                d.publish_trajectory(0.0, 0.0, z)
+                if d.pos.valid:
+                    d.publish_trajectory(d.pos.x, d.pos.y, z)
+                else:
+                    d.publish_trajectory(0.0, 0.0, z)
 
     def _handle_landing(self):
         if self._elapsed() < 0.5:
