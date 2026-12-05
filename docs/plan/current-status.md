@@ -8,9 +8,20 @@ tags:
 ---
 # Current System Status
 
-Last updated: 2026-11-26 (Day 6, detection pipeline)
+Last updated: 2026-12-04 (Day 7, GOTO + random markers)
 
 ## Recent Changes
+
+### Dec 4 - GOTO Mission Type + Baylands Random Markers
+- **GOTO mission type**: "go to altitude 25m", "fly to the warehouse" now generates proper waypoints (was silently dropping as loiter with no plan)
+- **LOITER altitude support**: "loiter at 30m" now moves drone to specified altitude instead of just clearing tasks
+- **Fixed `drone.pos.lat` bug**: GOTO/LOITER execution crashed because `PX4Drone.lat` doesn't exist — GPS is in `PX4Drone.pos.lat`
+- **75cm SAR markers**: All markers in sar_village resized from 1-2m to 75cm diameter (realistic scale)
+- **Blue helipad with white H**: Replaced 6m white landing pad with 75cm blue helipad + white H at (10, -25) in sar_village
+- **baylands_sar world**: New world variant with Baylands terrain from Fuel + Coast Water + randomized markers
+- **Random marker placement**: `scripts/generate_baylands_sar.py` places 2 orange + 2 blue markers at random positions 30-80m from spawn each launch — auto-runs from start_px4_swarm.sh
+- **EC2 fixes**: Python ABI mismatch (cpython-311 vs cpython-310) fixed, Command Center LIVE mode working, IAM role for Bedrock attached
+- **Fresh EC2 instance**: Backup g5.2xlarge at 54.210.27.49 (old one at 3.230.115.163 has Gazebo GUI crashes)
 
 ### Dec 4 - Visual Servoing + Precision Landing
 - **Visual servoing module**: `drone_vla/cv/visual_servo.py` — PID controller for centering over colored markers and descending to land

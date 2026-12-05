@@ -8,6 +8,14 @@ tags:
 ---
 # Daily Log
 
+## Dec 4, 2026 - Day 7 (EC2 + NLP + worlds)
+
+**Plan:** Fix EC2 Gazebo crashes, add new mission types, improve sim worlds
+**Actual:** Fixed `drone.lat` → `drone.pos.lat` bug that crashed GOTO/LOITER execution. Added GOTO mission type for "go to altitude 25m" / "fly to the warehouse" commands — was being parsed as loiter with no waypoints generated. Added LOITER altitude support (hold position at specified altitude). Updated NLP system prompt to teach Claude when to use goto vs loiter. Resized all SAR markers to 75cm (was 1-2m). Created baylands_sar world variant with randomized marker placement — `generate_baylands_sar.py` places 2 orange + 2 blue markers at random positions 30-80m from spawn each launch. Replaced 6m white landing pad with 75cm blue helipad + white H. Fixed Python ABI mismatch on EC2 (cpython-311 vs cpython-310) and got Command Center into LIVE mode. Launched fresh EC2 g5.2xlarge backup instance. Attached IAM role for Bedrock access.
+**Blocked by:** Gazebo GUI (ruby) keeps crashing on old EC2 instance. PX4 drone 1 sometimes offline after baylands launch (EKF race condition — sensors don't connect if world loads slowly). baylands terrain is memory-heavy.
+**Decision:** Random marker placement makes demo more realistic — drones must actually search, not fly to known coords. GOTO is semantically correct for position/altitude changes; loiter is for hold-in-place.
+**Next:** Live test GOTO command. Test visual servoing end-to-end. Verify new EC2 instance works.
+
 ## Dec 4, 2026 - Day 7 (continued)
 
 **Plan:** Bug fixes, new commands, visual servoing, EC2 GPU setup
