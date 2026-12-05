@@ -22,6 +22,7 @@ from drone_vla.flight.px4_drone import PX4Drone
 from drone_vla.flight.collision_avoidance import CAConfig, CollisionAvoidance
 from drone_vla.flight.geo import gps_to_ned
 from drone_vla.cv.visual_servo import VisualServo
+from drone_vla.cv.scout import ScoutCoordinator
 
 logger = logging.getLogger(__name__)
 
@@ -85,6 +86,7 @@ class SwarmManager(Node):
         self._arming_ids: set[int] = set()
         self.home_lat = home_lat
         self.home_lon = home_lon
+        self.scout = ScoutCoordinator(scout_id=1, lander_id=2)
 
         self._timer = self.create_timer(1.0 / tick_rate_hz, self._tick)
         self.get_logger().info(
@@ -169,6 +171,8 @@ class SwarmManager(Node):
             self._set_state(SwarmState.IN_FLIGHT)
 
     def _handle_in_flight(self):
+        self._scout_tick()
+
         for d in self.drones:
             servo = self._visual_servos.get(d.id)
             if servo and servo.active and self._detector:
@@ -208,6 +212,58 @@ class SwarmManager(Node):
                     d.publish_trajectory(d.pos.x, d.pos.y, z, yaw)
                 else:
                     d.publish_trajectory(0.0, 0.0, z, yaw)
+
+    def _scout_tick(self):
+        """Check scout drone detections and dispatch lander to new markers."""
+        if not self._detector:
+            return
+        scout = next((d for d in self.drones if d.id == self.scout.scout_id), None)
+        if not scout or not scout.pos.valid:
+            return
+
+        dets = self._detector.get_detections(self.scout.scout_id)
+        if not dets:
+            return
+
+        new_sightings = self.scout.process_detections(
+            dets,
+            drone_lat=scout.pos.lat,
+            drone_lon=scout.pos.lon,
+            drone_alt_agl=scout.altitude_agl,
+            drone_heading_rad=scout.pos.heading_rad,
+            timestamp=time.time(),
+        )
+
+        for sighting in new_sightings:
+            self._dispatch_lander(sighting)
+
+    def _dispatch_lander(self, sighting):
+        """Send lander drone to a scouted marker for precision landing."""
+        lander = next(
+            (d for d in self.drones if d.id == self.scout.lander_id), None
+        )
+        if not lander or not lander.pos.valid:
+            return
+
+        servo = self._visual_servos.get(self.scout.lander_id)
+        if servo and servo.active:
+            return
+
+        self.assign_gps_waypoints(
+            self.scout.lander_id,
+            [(sighting.lat, sighting.lon, 15.0)],
+        )
+
+        vs = VisualServo(target_color=sighting.color)
+        vs.start()
+        self._visual_servos[self.scout.lander_id] = vs
+
+        self.scout.mark_dispatched(sighting)
+        self.get_logger().info(
+            f"Lander (drone {self.scout.lander_id}) dispatched to "
+            f"{sighting.color} helipad at ({sighting.lat:.6f}, {sighting.lon:.6f}) "
+            f"— visual servo will activate on arrival"
+        )
 
     def _handle_landing(self):
         landing_drones = [d for d in self.drones if d.id in self._landing_ids]

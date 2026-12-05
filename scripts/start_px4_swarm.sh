@@ -5,11 +5,14 @@ set -euo pipefail
 # Usage: bash ~/drone-vla/scripts/start_px4_swarm.sh
 
 PX4_DIR="$HOME/PX4-Autopilot"
-NUM_DRONES=${1:-3}
-# Use camera model: x500_mono_cam_45 (45-deg), x500_mono_cam (forward), x500 (no cam)
+NUM_DRONES=${1:-2}
+# Default model for all drones (overridden by DRONE_MODELS below)
 PX4_MODEL=${2:-gz_x500_mono_cam_45}
 # Gazebo world: sar_village (buildings + targets), default, baylands, etc.
 PX4_GZ_WORLD=${PX4_GZ_WORLD:-sar_village}
+# Per-drone models: drone 1 = 45° scout, drone 2 = down-facing lander
+# Format: "model1,model2,model3" — falls back to PX4_MODEL if not set
+DRONE_MODELS=${DRONE_MODELS:-"gz_x500_mono_cam_45,gz_x500_mono_cam_down"}
 PIDS=()
 
 cleanup() {
@@ -53,8 +56,21 @@ cd "$PX4_DIR"
 
 echo "=== Starting PX4 ${NUM_DRONES}-drone swarm ==="
 
-echo "Starting drone 1 (starts Gazebo, model: ${PX4_MODEL}, world: ${PX4_GZ_WORLD})..."
-PX4_SYS_AUTOSTART=4001 PX4_SIM_MODEL="${PX4_MODEL}" PX4_GZ_WORLD="${PX4_GZ_WORLD}" \
+# Parse per-drone model list
+IFS=',' read -ra MODEL_LIST <<< "$DRONE_MODELS"
+
+get_model() {
+    local idx=$((${1} - 1))
+    if [ "$idx" -lt "${#MODEL_LIST[@]}" ]; then
+        echo "${MODEL_LIST[$idx]}"
+    else
+        echo "$PX4_MODEL"
+    fi
+}
+
+DRONE1_MODEL=$(get_model 1)
+echo "Starting drone 1 (starts Gazebo, model: ${DRONE1_MODEL}, world: ${PX4_GZ_WORLD})..."
+PX4_SYS_AUTOSTART=4001 PX4_SIM_MODEL="${DRONE1_MODEL}" PX4_GZ_WORLD="${PX4_GZ_WORLD}" \
     ./build/px4_sitl_default/bin/px4 -i 1 > /dev/null 2>&1 &
 PIDS+=($!)
 echo "  PID: ${PIDS[-1]}"
@@ -62,13 +78,11 @@ echo "  PID: ${PIDS[-1]}"
 echo "Waiting 30s for Gazebo + first drone + world..."
 sleep 30
 
-# Derive Gazebo model names — all drones get camera model
-GZ_MODEL_BASE="${PX4_MODEL#gz_}"
-GZ_MODEL_LIGHT="${GZ_MODEL_BASE}"
-
 for i in $(seq 2 "$NUM_DRONES"); do
     POSE_Y=$(( (i - 1) * 3 ))
-    echo "Starting drone $i (pose: 0,${POSE_Y}, model: ${GZ_MODEL_LIGHT})..."
+    DRONE_MODEL=$(get_model "$i")
+    GZ_MODEL="${DRONE_MODEL#gz_}"
+    echo "Starting drone $i (pose: 0,${POSE_Y}, model: ${GZ_MODEL})..."
 
     GZ_WORLD=$(gz topic -l 2>/dev/null | grep -oP '/world/\K[^/]+' | head -1)
     GZ_WORLD=${GZ_WORLD:-default}
@@ -77,11 +91,11 @@ for i in $(seq 2 "$NUM_DRONES"); do
         --reqtype gz.msgs.EntityFactory \
         --reptype gz.msgs.Boolean \
         --timeout 5000 \
-        --req "sdf_filename: \"${GZ_MODEL_LIGHT}/model.sdf\", name: \"${GZ_MODEL_LIGHT}_${i}\", pose: {position: {y: ${POSE_Y}}}" \
+        --req "sdf_filename: \"${GZ_MODEL}/model.sdf\", name: \"${GZ_MODEL}_${i}\", pose: {position: {y: ${POSE_Y}}}" \
         2>/dev/null || echo "  (model spawn via gz service failed, trying PX4 auto-spawn)"
 
     PX4_GZ_STANDALONE=1 PX4_SYS_AUTOSTART=4001 \
-        PX4_GZ_MODEL_NAME="${GZ_MODEL_LIGHT}_${i}" \
+        PX4_GZ_MODEL_NAME="${GZ_MODEL}_${i}" \
         PX4_GZ_WORLD="${PX4_GZ_WORLD}" \
         ./build/px4_sitl_default/bin/px4 -i "$i" > /dev/null 2>&1 &
     PIDS+=($!)
@@ -119,7 +133,11 @@ fi
 echo ""
 echo "=========================================="
 echo " ${NUM_DRONES}-drone PX4 swarm running"
-echo " Model: ${PX4_MODEL}"
+echo ""
+echo " Drone models:"
+for i in $(seq 1 "$NUM_DRONES"); do
+    echo "   Drone $i: $(get_model $i)"
+done
 echo ""
 echo " ROS2 namespaces:"
 for i in $(seq 1 "$NUM_DRONES"); do
