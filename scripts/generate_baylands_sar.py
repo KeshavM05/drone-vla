@@ -106,14 +106,29 @@ def orange_marker(idx, x, y):
     return f"""\
     <model name="target_orange_{idx}">
       <static>true</static>
-      <pose>{x:.1f} {y:.1f} 0.02 0 0 0</pose>
+      <pose>{x:.1f} {y:.1f} 2.0 0 0 0</pose>
       <link name="link">
-        <visual name="visual">
+        <visual name="pad">
           <geometry><cylinder><radius>{RADIUS}</radius><length>0.03</length></cylinder></geometry>
           <material>
-            <ambient>1.0 0.5 0.0 1</ambient><diffuse>1.0 0.5 0.0 1</diffuse>
-            <emissive>0.3 0.15 0.0 1</emissive>
+            <ambient>1.0 0.3 0.0 1</ambient><diffuse>1.0 0.3 0.0 1</diffuse>
+            <emissive>0.3 0.09 0.0 1</emissive>
           </material>
+        </visual>
+        <visual name="h_crossbar">
+          <pose>0 0 0.02 0 0 0</pose>
+          <geometry><box><size>0.05 0.22 0.01</size></box></geometry>
+          <material><ambient>0.95 0.95 0.95 1</ambient><diffuse>0.95 0.95 0.95 1</diffuse></material>
+        </visual>
+        <visual name="h_left_leg">
+          <pose>0 -0.09 0.02 0 0 0</pose>
+          <geometry><box><size>0.35 0.05 0.01</size></box></geometry>
+          <material><ambient>0.95 0.95 0.95 1</ambient><diffuse>0.95 0.95 0.95 1</diffuse></material>
+        </visual>
+        <visual name="h_right_leg">
+          <pose>0 0.09 0.02 0 0 0</pose>
+          <geometry><box><size>0.35 0.05 0.01</size></box></geometry>
+          <material><ambient>0.95 0.95 0.95 1</ambient><diffuse>0.95 0.95 0.95 1</diffuse></material>
         </visual>
       </link>
     </model>
@@ -124,7 +139,7 @@ def blue_helipad(idx, x, y):
     return f"""\
     <model name="helipad_blue_{idx}">
       <static>true</static>
-      <pose>{x:.1f} {y:.1f} 0.02 0 0 0</pose>
+      <pose>{x:.1f} {y:.1f} 2.0 0 0 0</pose>
       <link name="link">
         <visual name="pad">
           <geometry><cylinder><radius>{RADIUS}</radius><length>0.03</length></cylinder></geometry>
@@ -166,7 +181,7 @@ def main():
     for i in range(NUM_ORANGE):
         x, y = positions[i]
         sdf += orange_marker(i + 1, x, y)
-        print(f"  Orange marker {i+1}: ({x:.1f}, {y:.1f}) — {distance((0,0),(x,y)):.0f}m from spawn")
+        print(f"  Orange helipad {i+1}: ({x:.1f}, {y:.1f}) — {distance((0,0),(x,y)):.0f}m from spawn")
 
     for i in range(NUM_BLUE):
         x, y = positions[NUM_ORANGE + i]

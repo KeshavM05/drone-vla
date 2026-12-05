@@ -172,17 +172,32 @@
 
     <!-- ============ SAR TARGETS (bright markers) ============ -->
 
-    <!-- Orange casualty marker (75cm diameter) -->
+    <!-- Orange helipad with white H (75cm diameter) -->
     <model name="target_orange">
       <static>true</static>
       <pose>-15 30 0.02 0 0 0</pose>
       <link name="link">
-        <visual name="visual">
+        <visual name="pad">
           <geometry><cylinder><radius>0.375</radius><length>0.03</length></cylinder></geometry>
           <material>
-            <ambient>1.0 0.5 0.0 1</ambient><diffuse>1.0 0.5 0.0 1</diffuse>
-            <emissive>0.3 0.15 0.0 1</emissive>
+            <ambient>1.0 0.3 0.0 1</ambient><diffuse>1.0 0.3 0.0 1</diffuse>
+            <emissive>0.3 0.09 0.0 1</emissive>
           </material>
+        </visual>
+        <visual name="h_crossbar">
+          <pose>0 0 0.02 0 0 0</pose>
+          <geometry><box><size>0.05 0.25 0.01</size></box></geometry>
+          <material><ambient>0.95 0.95 0.95 1</ambient><diffuse>0.95 0.95 0.95 1</diffuse></material>
+        </visual>
+        <visual name="h_left_leg">
+          <pose>0 -0.10 0.02 0 0 0</pose>
+          <geometry><box><size>0.40 0.05 0.01</size></box></geometry>
+          <material><ambient>0.95 0.95 0.95 1</ambient><diffuse>0.95 0.95 0.95 1</diffuse></material>
+        </visual>
+        <visual name="h_right_leg">
+          <pose>0 0.10 0.02 0 0 0</pose>
+          <geometry><box><size>0.40 0.05 0.01</size></box></geometry>
+          <material><ambient>0.95 0.95 0.95 1</ambient><diffuse>0.95 0.95 0.95 1</diffuse></material>
         </visual>
       </link>
     </model>
