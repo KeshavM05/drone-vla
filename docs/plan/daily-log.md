@@ -8,6 +8,29 @@ tags:
 ---
 # Daily Log
 
+## Dec 5, 2026 - Day 8 (EC2 Full Stack Bring-Up)
+
+**Plan:** Get EC2 instance fully operational with PX4 swarm + Command Center (cameras, drones, NL commands) matching local setup
+**Actual:** Debugged and fixed 4 critical blockers on EC2: (1) Camera bridges were using `ros-humble-ros-gz-image` (Fortress) instead of `ros-humble-ros-gzharmonic-image` (Harmonic) — bridges ran but forwarded zero frames. Installed correct packages from OSRF repo. (2) Drone 2 wasn't spawning in Gazebo — script was missing `gz service` model create call before PX4 instance 2. (3) Camera topic discovery in `start_command_center.py` matched theora/compressed variants instead of raw image — changed filter from `"imager/image" in t` to `t.endswith("imager/image")`. (4) g5.2xlarge (32GB) OOM'd under Gazebo + 2 camera drones (~27GB usage) — upgraded to g5.4xlarge (64GB, 24% used). Built launch_v3.sh script that handles swap creation, sshd OOM protection, Xorg start, full Gazebo+drone+bridge+CC pipeline. Verified end-to-end: 2 drones at 15m/20m, 2 cameras at ~29 fps, NL commands via Bedrock working. Stopped unused g5.2xlarge instance.
+**Blocked by:** SSH timeouts under Gazebo load (CPU starvation + OOM killed sshd). ROS2 daemon xmlrpc crashes. Each root cause required SSH into the box to diagnose, but SSH itself was unstable.
+**Decision:** g5.4xlarge is the minimum for 2-camera sim. 8GB swap + sshd OOM protection (`oom_score_adj=-1000`) are mandatory safety nets. `HEADLESS=1` avoids Gazebo GUI but server still renders cameras via GPU.
+**Next:** Save launch_v3.sh into repo. Consider elastic IP to avoid IP churn. Test with 3+ drones.
+**Hours:** 4h
+
+## Dec 4, 2026 - Day 7 (Markers + State Machine + UX)
+
+**Plan:** Fix marker appearance, fix takeoff/land cycle, polish Command Center UX
+**Actual:** Fixed all SAR markers — orange markers now have white H helipad pattern (was just flat disc), deepened orange color from 1.0/0.5/0.0 to 1.0/0.3/0.0 (was rendering yellow), raised marker z-height from 0.02 to 2.0m to clear uneven baylands terrain. Applied fixes to both `generate_baylands_sar.py` and `sar_village.sdf`. Fixed takeoff not working — `command_takeoff()` had no handler for IN_FLIGHT state, so if the swarm auto-progressed past PREFLIGHT (which it always did in ~5s), arm commands were never sent. Rewrote swarm state machine to be command-driven: PREFLIGHT no longer auto-arms, waits for explicit "takeoff" command. Made takeoff/land cycle fully repeatable — tracks `_landing_ids` and `_arming_ids` so per-drone and all-drone operations work correctly. Status now shows proper transitions: preflight → arming → armed → in_flight → landing → landed → (takeoff again). Removed duplicate vision analysis log (was showing 3x: CV log + VISION log + vision panel, now 1x log + panel). Added "Copy Logs" button to system logs panel.
+**Blocked by:** Worktree git isolation prevents `cd` to main repo — had to use `git push origin branch:master` pattern
+**Decision:** State machine should be command-driven, not auto-progressing. Auto-arm on boot was wrong for a C2 system where the operator decides when to fly. Per-drone state tracking (landing_ids, arming_ids) enables mixed operations (land one drone while others keep flying).
+**Next:** Test scout-and-land end-to-end with mixed camera models.
+
+### Scout-and-Land Coordination (implemented)
+- Built `drone_vla/cv/scout.py` — ScoutCoordinator estimates marker GPS from 45° camera pixel detections using ground-plane projection (altitude + camera pitch + heading → forward/lateral offset → GPS via `offset_gps`)
+- Added `_scout_tick()` and `_dispatch_lander()` to SwarmManager — runs every in-flight tick, checks scout drone detections, dispatches lander to new marker sightings with GPS waypoint + visual servo
+- Updated `start_px4_swarm.sh` with `DRONE_MODELS` env var for per-drone camera models (default: drone 1 = 45° scout, drone 2 = nadir lander)
+- Deduplication: markers within 10m of an existing sighting are ignored. Lander won't be re-dispatched if already servoing.
+
 ## Dec 4, 2026 - Day 7 (EC2 + NLP + worlds)
 
 **Plan:** Fix EC2 Gazebo crashes, add new mission types, improve sim worlds

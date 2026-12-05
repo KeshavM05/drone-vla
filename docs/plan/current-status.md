@@ -8,20 +8,43 @@ tags:
 ---
 # Current System Status
 
-Last updated: 2026-12-04 (Day 7, GOTO + random markers)
+Last updated: 2026-12-05 (Day 8, EC2 Full Stack Bring-Up)
 
 ## Recent Changes
+
+### Dec 5 - EC2 Full Stack Working
+- **EC2 upgraded to g5.4xlarge**: 64GB RAM (was 32GB g5.2xlarge which OOM'd). Instance i-0005c4f8965277c95, ~$2.42/hr
+- **2 camera drones on EC2**: Both drones running cameras at ~29 fps, 24% RAM used
+- **Fixed ros_gz Harmonic bridge**: Installed `ros-humble-ros-gzharmonic-image` (was using Fortress variant that silently forwarded zero frames)
+- **Fixed camera topic discovery**: `start_command_center.py` filter changed from `"imager/image" in t` to `t.endswith("imager/image")` — was matching theora/compressed variants
+- **Fixed drone 2 spawn**: Added `gz service` model create before PX4 instance 2 (PX4_GZ_STANDALONE doesn't reliably auto-spawn)
+- **launch_v3.sh**: Full EC2 launch script: swap + sshd protection + Xorg + Gazebo + drones + bridges + CC
+- **NL commands working on EC2**: Claude Bedrock parsing + execution end-to-end via IAM role
+- **Stopped unused instance**: i-0345149fd2cdea183 (old g5.2xlarge) is stopped
+
+### Dec 4 - Markers + State Machine + Copy Logs
+- **Orange markers are now helipads**: Added white H pattern (crossbar + legs) to orange markers — was just a flat disc, now matches blue helipad design
+- **Deeper orange color**: Changed from 1.0/0.5/0.0 (looked yellow) to 1.0/0.3/0.0 (true orange, still in HSV H[5-25] detection range)
+- **Raised marker z-height**: From 0.02 to 2.0m in baylands generator — uneven terrain was hiding some markers below ground
+- **Fixed takeoff**: `command_takeoff()` now force-arms drones from any swarm state (was silently doing nothing if swarm had auto-progressed to IN_FLIGHT)
+- **Command-driven state machine**: PREFLIGHT no longer auto-arms after 2s — waits for explicit takeoff command. Status properly shows: preflight → arming → armed → in_flight → landing → landed
+- **Repeatable takeoff/land cycle**: Tracks `_landing_ids` and `_arming_ids` per drone. Land then takeoff works indefinitely. Single-drone land shows "landing" then returns to "in_flight" when other drones still flying
+- **Copy Logs button**: One-click copy of all system log entries to clipboard
+- **Vision log dedup**: Removed duplicate backend [CV] log — vision analysis now shows once in system log + vision panel (was 3x)
 
 ### Dec 4 - GOTO Mission Type + Baylands Random Markers
 - **GOTO mission type**: "go to altitude 25m", "fly to the warehouse" now generates proper waypoints (was silently dropping as loiter with no plan)
 - **LOITER altitude support**: "loiter at 30m" now moves drone to specified altitude instead of just clearing tasks
 - **Fixed `drone.pos.lat` bug**: GOTO/LOITER execution crashed because `PX4Drone.lat` doesn't exist — GPS is in `PX4Drone.pos.lat`
-- **75cm SAR markers**: All markers in sar_village resized from 1-2m to 75cm diameter (realistic scale)
-- **Blue helipad with white H**: Replaced 6m white landing pad with 75cm blue helipad + white H at (10, -25) in sar_village
-- **baylands_sar world**: New world variant with Baylands terrain from Fuel + Coast Water + randomized markers
-- **Random marker placement**: `scripts/generate_baylands_sar.py` places 2 orange + 2 blue markers at random positions 30-80m from spawn each launch — auto-runs from start_px4_swarm.sh
+- **75cm SAR helipads**: All 4 markers (2 orange + 2 blue) are now helipads with white H pattern, 70cm diameter
+- **Orange helipads fixed**: Added white H (crossbar + legs), deepened color to 1.0/0.3/0.0 (true orange, was yellow at 1.0/0.5/0.0)
+- **Blue helipads**: 70cm blue pad + white H, same design as orange but blue color
+- **Markers raised to z=2.0**: Both orange and blue sit 2m above ground to clear uneven baylands terrain
+- **baylands_sar world**: Baylands terrain from Fuel + Coast Water + 4 randomized helipads (2 orange + 2 blue)
+- **Random marker placement**: `scripts/generate_baylands_sar.py` places markers at random positions 30-80m from spawn each launch — auto-runs from start_px4_swarm.sh
+- **sar_village markers**: Orange marker in sar_village.sdf also upgraded to helipad with white H and deeper orange color
 - **EC2 fixes**: Python ABI mismatch (cpython-311 vs cpython-310) fixed, Command Center LIVE mode working, IAM role for Bedrock attached
-- **Fresh EC2 instance**: Backup g5.2xlarge at 54.210.27.49 (old one at 3.230.115.163 has Gazebo GUI crashes)
+- **EC2 consolidated**: Single g5.4xlarge instance (i-0005c4f8965277c95), IP changes on stop/start. Old g5.2xlarge backup stopped.
 
 ### Dec 4 - Visual Servoing + Precision Landing
 - **Visual servoing module**: `drone_vla/cv/visual_servo.py` — PID controller for centering over colored markers and descending to land
@@ -48,7 +71,10 @@ Last updated: 2026-12-04 (Day 7, GOTO + random markers)
 - **Detection API**: `GET /api/detections/{drone_id}` returns current detections as JSON
 - **CameraManager raw frames**: Added `get_raw_frame()` for detector input
 - **Config**: `DetectionConfig` model + `detection:` section in `default.yaml`
-- **Physical demo plan**: 2 drones, dynamic discovery, orange marker = detect + Claude Vision, blue marker = precision landing (PID servoing)
+- **Scout-and-land coordination**: `drone_vla/cv/scout.py` — ScoutCoordinator estimates marker GPS from 45° camera geometry (pixel → angular offset → ground plane projection). `_scout_tick()` in SwarmManager checks scout detections each tick and dispatches lander to new sightings
+- **Mixed camera models**: `start_px4_swarm.sh` supports `DRONE_MODELS` env var — drone 1 = `gz_x500_mono_cam_45` (45° scout), drone 2 = `gz_x500_mono_cam_down` (90° nadir lander)
+- **Lander dispatch**: When scout spots a marker, lander gets GPS waypoint + visual servo auto-activates on arrival for precision landing
+- **Physical demo plan**: 2 drones, dynamic discovery. Both orange and blue are helipads with white H (70cm). Scout drone (45° cam) finds markers, nadir drone (bottom cam) does precision landing
 - **Claude Vision**: `drone_vla/cv/vision.py` — sends camera frame to Claude Bedrock, returns scene description. "What do you see?" triggers analysis via `scene_analysis` mission type
 - **GPU active**: NVIDIA RTX 2060 driver installed, PyTorch CUDA working. YOLO inference on GPU
 - **Next**: Live test detection + vision with Gazebo camera. Visual servoing for precision landing
@@ -74,21 +100,25 @@ Last updated: 2026-12-04 (Day 7, GOTO + random markers)
 ## What Works Right Now
 
 ### Simulation
-- 3-drone PX4 SITL swarm launches with one script
-- Drones arm, take off, fly triangle formation, land
-- 45-degree camera on drone 1 only (drones 2-3 use lightweight x500 for performance)
+- 2-drone PX4 SITL swarm launches with one script (mixed camera models)
+- Drone 1: `x500_mono_cam_45` (45° scout) — Drone 2: `x500_mono_cam_down` (90° nadir lander)
+- Drones arm, take off, fly formation, land — repeatable cycle
 - Camera frames: 480x360 JPEG @ quality 50, throttled to 4fps max
-- Collision avoidance enforces altitude layers (D1=15m, D2=20m, D3=25m)
+- Collision avoidance enforces altitude layers (D1=15m, D2=20m)
+- Scout-and-land: 45° drone spots markers, estimates GPS, dispatches nadir drone for precision landing
 
 ### Command Center
 - Web dashboard at `http://localhost:8080`
 - Two modes: `--live` (PX4 connected, commands execute) or simulated (UI dev)
-- Shows 3 drone cards with live telemetry from PX4
+- Shows drone fleet cards with live telemetry from PX4
 - 2D map with drone positions, headings, velocity vectors
 - **Camera feed overlay**: live MJPEG stream from drone cameras, switchable per drone, resizable
 - NLP command input: type a sentence, Claude parses and executes it
 - Voice input via browser Web Speech API
-- Event log with color-coded sources
+- Event log with color-coded sources + Copy Logs button
+- **Swarm status** reflects actual state: preflight → arming → in_flight → landing → landed
+- **Takeoff/land cycle** fully repeatable — land all drones, then takeoff again from "landed" state
+- Claude Vision analysis panel (single log entry, no duplicates)
 
 ### End-to-End Pipeline (verified working)
 - Type a command → Claude Haiku 4.5 parses intent → FleetManager allocates drones → PathPlanner computes waypoints → SwarmManager sends to PX4 → drones fly in Gazebo

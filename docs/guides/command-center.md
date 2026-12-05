@@ -113,7 +113,7 @@ When running in **live mode** with camera-equipped drone models (e.g., `x500_mon
 
 ### Performance
 
-By default, only drone 1 uses the camera model (`x500_mono_cam_45`). Drones 2-3 use lightweight `x500` (no camera) to reduce Gazebo rendering load. 3 cameras at full resolution overwhelmed local GPU — plan is to move to AWS EC2 GPU instance (g5.xlarge) for multi-camera support.
+Both drones use the camera model (`x500_mono_cam_45`) with 45-degree forward-down angle. On EC2 g5.4xlarge (64GB RAM, A10G GPU), 2 camera drones run comfortably at ~29 fps with only 24% RAM used. Local machines may struggle with 2+ cameras — reduce to 1 camera drone if needed.
 
 ### Camera panel
 
