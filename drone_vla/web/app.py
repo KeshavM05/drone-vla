@@ -172,7 +172,7 @@ class SwarmBridge:
                 for did in drone_ids:
                     drone = next((d for d in self._swarm.drones if d.id == did), None)
                     if drone and drone.pos.valid:
-                        self._swarm.assign_gps_waypoints(did, [(drone.lat, drone.lon, alt)])
+                        self._swarm.assign_gps_waypoints(did, [(drone.pos.lat, drone.pos.lon, alt)])
                 self.add_log("info", f"LOITER: drones {drone_ids} at {alt:.0f}m", "executor")
             else:
                 for did in drone_ids:
@@ -185,9 +185,9 @@ class SwarmBridge:
             alt = cmd.altitude_agl_m or 20.0
             for did in drone_ids:
                 drone = next((d for d in self._swarm.drones if d.id == did), None)
-                if drone:
-                    lat = cmd.target_point.lat if cmd.target_point else drone.lat
-                    lon = cmd.target_point.lon if cmd.target_point else drone.lon
+                if drone and drone.pos.valid:
+                    lat = cmd.target_point.lat if cmd.target_point else drone.pos.lat
+                    lon = cmd.target_point.lon if cmd.target_point else drone.pos.lon
                     self._swarm.assign_gps_waypoints(did, [(lat, lon, alt)])
             dest = f"({cmd.target_point.lat:.6f}, {cmd.target_point.lon:.6f})" if cmd.target_point else "current pos"
             self.add_log("info", f"GOTO: drones {drone_ids} → {dest} at {alt:.0f}m", "executor")
