@@ -109,7 +109,7 @@ def orange_marker(idx, x, y):
     h = HEIGHT
     h2 = h / 2
     return f"""\
-    <model name="target_orange_{idx}">
+    <model name="helipad_orange_{idx}">
       <static>true</static>
       <pose>{x:.1f} {y:.1f} {h2:.2f} 0 0 0</pose>
       <link name="link">

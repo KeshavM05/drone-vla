@@ -173,7 +173,7 @@
     <!-- ============ SAR TARGETS (bright markers) ============ -->
 
     <!-- Orange helipad with white H (75cm diameter) -->
-    <model name="target_orange">
+    <model name="helipad_orange">
       <static>true</static>
       <pose>-15 30 0.25 0 0 0</pose>
       <link name="link">
