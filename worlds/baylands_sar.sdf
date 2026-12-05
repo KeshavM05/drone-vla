@@ -53,30 +53,69 @@
       <elevation>38</elevation>
     </spherical_coordinates>
 
-    <!-- ============ SAR MARKERS (75cm diameter) ============ -->
-
-    <!-- Orange casualty marker — ~60m NE of spawn -->
-    <model name="target_orange">
+    <!-- ============ SAR MARKERS (70cm diameter, randomly placed) ============ -->
+    <model name="target_orange_1">
       <static>true</static>
-      <pose>45 40 0.02 0 0 0</pose>
+      <pose>-10.0 47.5 2.0 0 0 0</pose>
       <link name="link">
-        <visual name="visual">
-          <geometry><cylinder><radius>0.375</radius><length>0.03</length></cylinder></geometry>
+        <visual name="pad">
+          <geometry><cylinder><radius>0.35</radius><length>0.03</length></cylinder></geometry>
           <material>
-            <ambient>1.0 0.5 0.0 1</ambient><diffuse>1.0 0.5 0.0 1</diffuse>
-            <emissive>0.3 0.15 0.0 1</emissive>
+            <ambient>1.0 0.3 0.0 1</ambient><diffuse>1.0 0.3 0.0 1</diffuse>
+            <emissive>0.3 0.09 0.0 1</emissive>
           </material>
+        </visual>
+        <visual name="h_crossbar">
+          <pose>0 0 0.02 0 0 0</pose>
+          <geometry><box><size>0.05 0.22 0.01</size></box></geometry>
+          <material><ambient>0.95 0.95 0.95 1</ambient><diffuse>0.95 0.95 0.95 1</diffuse></material>
+        </visual>
+        <visual name="h_left_leg">
+          <pose>0 -0.09 0.02 0 0 0</pose>
+          <geometry><box><size>0.35 0.05 0.01</size></box></geometry>
+          <material><ambient>0.95 0.95 0.95 1</ambient><diffuse>0.95 0.95 0.95 1</diffuse></material>
+        </visual>
+        <visual name="h_right_leg">
+          <pose>0 0.09 0.02 0 0 0</pose>
+          <geometry><box><size>0.35 0.05 0.01</size></box></geometry>
+          <material><ambient>0.95 0.95 0.95 1</ambient><diffuse>0.95 0.95 0.95 1</diffuse></material>
         </visual>
       </link>
     </model>
-
-    <!-- Blue helipad with white H — ~55m SW of spawn -->
-    <model name="helipad_blue">
+    <model name="target_orange_2">
       <static>true</static>
-      <pose>-35 -40 0.02 0 0 0</pose>
+      <pose>-35.3 -25.5 2.0 0 0 0</pose>
       <link name="link">
         <visual name="pad">
-          <geometry><cylinder><radius>0.375</radius><length>0.03</length></cylinder></geometry>
+          <geometry><cylinder><radius>0.35</radius><length>0.03</length></cylinder></geometry>
+          <material>
+            <ambient>1.0 0.3 0.0 1</ambient><diffuse>1.0 0.3 0.0 1</diffuse>
+            <emissive>0.3 0.09 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="h_crossbar">
+          <pose>0 0 0.02 0 0 0</pose>
+          <geometry><box><size>0.05 0.22 0.01</size></box></geometry>
+          <material><ambient>0.95 0.95 0.95 1</ambient><diffuse>0.95 0.95 0.95 1</diffuse></material>
+        </visual>
+        <visual name="h_left_leg">
+          <pose>0 -0.09 0.02 0 0 0</pose>
+          <geometry><box><size>0.35 0.05 0.01</size></box></geometry>
+          <material><ambient>0.95 0.95 0.95 1</ambient><diffuse>0.95 0.95 0.95 1</diffuse></material>
+        </visual>
+        <visual name="h_right_leg">
+          <pose>0 0.09 0.02 0 0 0</pose>
+          <geometry><box><size>0.35 0.05 0.01</size></box></geometry>
+          <material><ambient>0.95 0.95 0.95 1</ambient><diffuse>0.95 0.95 0.95 1</diffuse></material>
+        </visual>
+      </link>
+    </model>
+    <model name="helipad_blue_1">
+      <static>true</static>
+      <pose>17.9 -53.0 2.0 0 0 0</pose>
+      <link name="link">
+        <visual name="pad">
+          <geometry><cylinder><radius>0.35</radius><length>0.03</length></cylinder></geometry>
           <material>
             <ambient>0.1 0.3 0.9 1</ambient><diffuse>0.1 0.3 0.9 1</diffuse>
             <emissive>0.03 0.09 0.27 1</emissive>
@@ -84,21 +123,48 @@
         </visual>
         <visual name="h_crossbar">
           <pose>0 0 0.02 0 0 0</pose>
-          <geometry><box><size>0.05 0.25 0.01</size></box></geometry>
+          <geometry><box><size>0.05 0.22 0.01</size></box></geometry>
           <material><ambient>0.95 0.95 0.95 1</ambient><diffuse>0.95 0.95 0.95 1</diffuse></material>
         </visual>
         <visual name="h_left_leg">
-          <pose>0 -0.10 0.02 0 0 0</pose>
-          <geometry><box><size>0.40 0.05 0.01</size></box></geometry>
+          <pose>0 -0.09 0.02 0 0 0</pose>
+          <geometry><box><size>0.35 0.05 0.01</size></box></geometry>
           <material><ambient>0.95 0.95 0.95 1</ambient><diffuse>0.95 0.95 0.95 1</diffuse></material>
         </visual>
         <visual name="h_right_leg">
-          <pose>0 0.10 0.02 0 0 0</pose>
-          <geometry><box><size>0.40 0.05 0.01</size></box></geometry>
+          <pose>0 0.09 0.02 0 0 0</pose>
+          <geometry><box><size>0.35 0.05 0.01</size></box></geometry>
           <material><ambient>0.95 0.95 0.95 1</ambient><diffuse>0.95 0.95 0.95 1</diffuse></material>
         </visual>
       </link>
     </model>
-
+    <model name="helipad_blue_2">
+      <static>true</static>
+      <pose>-68.1 -31.1 2.0 0 0 0</pose>
+      <link name="link">
+        <visual name="pad">
+          <geometry><cylinder><radius>0.35</radius><length>0.03</length></cylinder></geometry>
+          <material>
+            <ambient>0.1 0.3 0.9 1</ambient><diffuse>0.1 0.3 0.9 1</diffuse>
+            <emissive>0.03 0.09 0.27 1</emissive>
+          </material>
+        </visual>
+        <visual name="h_crossbar">
+          <pose>0 0 0.02 0 0 0</pose>
+          <geometry><box><size>0.05 0.22 0.01</size></box></geometry>
+          <material><ambient>0.95 0.95 0.95 1</ambient><diffuse>0.95 0.95 0.95 1</diffuse></material>
+        </visual>
+        <visual name="h_left_leg">
+          <pose>0 -0.09 0.02 0 0 0</pose>
+          <geometry><box><size>0.35 0.05 0.01</size></box></geometry>
+          <material><ambient>0.95 0.95 0.95 1</ambient><diffuse>0.95 0.95 0.95 1</diffuse></material>
+        </visual>
+        <visual name="h_right_leg">
+          <pose>0 0.09 0.02 0 0 0</pose>
+          <geometry><box><size>0.35 0.05 0.01</size></box></geometry>
+          <material><ambient>0.95 0.95 0.95 1</ambient><diffuse>0.95 0.95 0.95 1</diffuse></material>
+        </visual>
+      </link>
+    </model>
   </world>
 </sdf>
