@@ -6,8 +6,10 @@ positions within 30-80m of the spawn origin, ensuring markers are at least
 20m apart from each other and from spawn.
 """
 
+import os
 import random
 import math
+import shutil
 import sys
 
 WORLD_DIR = sys.argv[1] if len(sys.argv) > 1 else "worlds"
@@ -198,6 +200,12 @@ def main():
     with open(OUT_PATH, "w") as f:
         f.write(sdf)
     print(f"  Written: {OUT_PATH}")
+
+    px4_worlds = os.path.expanduser("~/PX4-Autopilot/Tools/simulation/gz/worlds")
+    if os.path.isdir(px4_worlds):
+        px4_copy = os.path.join(px4_worlds, "baylands_sar.sdf")
+        shutil.copy2(OUT_PATH, px4_copy)
+        print(f"  Copied to PX4: {px4_copy}")
 
 
 if __name__ == "__main__":
