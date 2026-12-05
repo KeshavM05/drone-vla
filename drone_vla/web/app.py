@@ -160,8 +160,8 @@ class SwarmBridge:
             return {"type": "rth", "drones": landed}
 
         if mt == MissionType.TAKEOFF:
-            self._swarm.command_takeoff()
             drone_ids = cmd.assignment.drone_ids or [d.id for d in self._swarm.drones]
+            self._swarm.command_takeoff(drone_ids)
             self.add_log("info", f"TAKEOFF: drones {drone_ids}", "executor")
             return {"type": "takeoff", "drones": drone_ids}
 

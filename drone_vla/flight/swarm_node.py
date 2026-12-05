@@ -241,17 +241,24 @@ class SwarmManager(Node):
         for drone_id, (x, y, z) in positions.items():
             self.assign_task(drone_id, [(x, y, z)])
 
-    def command_takeoff(self):
-        if self.state in (SwarmState.INITIALIZING, SwarmState.PREFLIGHT):
-            self._set_state(SwarmState.PREFLIGHT)
-        elif self.state == SwarmState.ARMED:
-            self._set_state(SwarmState.IN_FLIGHT)
-        elif self.state in (SwarmState.LANDING, SwarmState.LANDED):
-            for d in self.drones:
+    def command_takeoff(self, drone_ids: list[int] | None = None):
+        targets = (
+            [d for d in self.drones if d.id in drone_ids]
+            if drone_ids
+            else self.drones
+        )
+        for d in targets:
+            if not d.is_armed:
                 d.set_offboard_mode()
                 d.arm(force=True)
-            self._armed_sent = True
+                self.get_logger().info(f"Drone {d.id}: force-arm for takeoff")
+        self._armed_sent = True
+        if self.state in (SwarmState.INITIALIZING, SwarmState.PREFLIGHT):
             self._set_state(SwarmState.ARMING)
+        elif self.state in (SwarmState.LANDING, SwarmState.LANDED):
+            self._set_state(SwarmState.ARMING)
+        elif self.state == SwarmState.ARMED:
+            self._set_state(SwarmState.IN_FLIGHT)
 
     def command_land(self, drone_ids: list[int] | None = None):
         if drone_ids is None:
