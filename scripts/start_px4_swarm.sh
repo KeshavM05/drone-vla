@@ -41,6 +41,14 @@ rm -rf "$PX4_DIR"/build/px4_sitl_default/rootfs/*/log/ \
 rm -f /tmp/px4_drone*.log /tmp/px4_cam*.log /tmp/px4_swarm_startup.log /tmp/xrce_agent.log 2>/dev/null || true
 rm -f /tmp/px4_lock-* 2>/dev/null || true
 
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+
+# Regenerate baylands_sar.sdf with random marker positions each launch
+if [ "$PX4_GZ_WORLD" = "baylands_sar" ]; then
+    echo "=== Randomizing SAR markers for baylands ==="
+    python3 -I "$SCRIPT_DIR/generate_baylands_sar.py" "$SCRIPT_DIR/../worlds"
+fi
+
 cd "$PX4_DIR"
 
 echo "=== Starting PX4 ${NUM_DRONES}-drone swarm ==="

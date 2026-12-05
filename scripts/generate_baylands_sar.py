@@ -1,0 +1,184 @@
+#!/usr/bin/env python3
+"""Generate baylands_sar.sdf with randomly placed SAR markers.
+
+Each run places 2 orange casualty markers and 2 blue helipads at random
+positions within 30-80m of the spawn origin, ensuring markers are at least
+20m apart from each other and from spawn.
+"""
+
+import random
+import math
+import sys
+
+WORLD_DIR = sys.argv[1] if len(sys.argv) > 1 else "worlds"
+OUT_PATH = f"{WORLD_DIR}/baylands_sar.sdf"
+
+MIN_DIST_FROM_ORIGIN = 30
+MAX_DIST_FROM_ORIGIN = 80
+MIN_DIST_BETWEEN = 20
+NUM_ORANGE = 2
+NUM_BLUE = 2
+RADIUS = 0.35  # 70cm diameter
+
+
+def random_point():
+    angle = random.uniform(0, 2 * math.pi)
+    dist = random.uniform(MIN_DIST_FROM_ORIGIN, MAX_DIST_FROM_ORIGIN)
+    return (dist * math.cos(angle), dist * math.sin(angle))
+
+
+def distance(a, b):
+    return math.sqrt((a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2)
+
+
+def generate_positions(n):
+    positions = []
+    for _ in range(n * 100):
+        p = random_point()
+        if all(distance(p, q) >= MIN_DIST_BETWEEN for q in positions):
+            positions.append(p)
+            if len(positions) == n:
+                return positions
+    raise RuntimeError(f"Could not place {n} markers with constraints")
+
+
+HEADER = """\
+<sdf version='1.9'>
+  <world name='baylands_sar'>
+    <physics type="ode">
+      <max_step_size>0.004</max_step_size>
+      <real_time_factor>1.0</real_time_factor>
+      <real_time_update_rate>250</real_time_update_rate>
+    </physics>
+    <gravity>0 0 -9.8</gravity>
+    <magnetic_field>6e-06 2.3e-05 -4.2e-05</magnetic_field>
+    <atmosphere type='adiabatic'/>
+    <scene>
+      <ambient>0.8 0.5 1</ambient>
+      <grid>false</grid>
+      <sky>
+        <clouds>true</clouds>
+      </sky>
+      <shadows>1</shadows>
+    </scene>
+    <light name='sunUTC' type='directional'>
+      <pose>0 0 500 0 -0 0</pose>
+      <cast_shadows>false</cast_shadows>
+      <intensity>1</intensity>
+      <direction>0.001 0.625 -0.78</direction>
+      <diffuse>0.904 0.904 0.904 1</diffuse>
+      <specular>0.271 0.271 0.271 1</specular>
+      <attenuation>
+        <range>2000</range>
+        <linear>0</linear>
+        <constant>1</constant>
+        <quadratic>0</quadratic>
+      </attenuation>
+    </light>
+    <include>
+      <uri>
+        https://fuel.gazebosim.org/1.0/OpenRobotics/models/baylands
+      </uri>
+      <name>park</name>
+      <pose>205 155 -1 0 0 0</pose>
+    </include>
+    <include>
+      <uri>
+        https://fuel.gazebosim.org/1.0/OpenRobotics/models/Coast Water
+      </uri>
+      <pose>0 0 -2 0 0 0
+        <relative_to>park</relative_to>
+      </pose>
+    </include>
+    <spherical_coordinates>
+      <surface_model>EARTH_WGS84</surface_model>
+      <world_frame_orientation>ENU</world_frame_orientation>
+      <latitude_deg>37.412173071650805</latitude_deg>
+      <longitude_deg>-121.998878727967</longitude_deg>
+      <elevation>38</elevation>
+    </spherical_coordinates>
+
+    <!-- ============ SAR MARKERS (70cm diameter, randomly placed) ============ -->
+"""
+
+
+def orange_marker(idx, x, y):
+    return f"""\
+    <model name="target_orange_{idx}">
+      <static>true</static>
+      <pose>{x:.1f} {y:.1f} 0.02 0 0 0</pose>
+      <link name="link">
+        <visual name="visual">
+          <geometry><cylinder><radius>{RADIUS}</radius><length>0.03</length></cylinder></geometry>
+          <material>
+            <ambient>1.0 0.5 0.0 1</ambient><diffuse>1.0 0.5 0.0 1</diffuse>
+            <emissive>0.3 0.15 0.0 1</emissive>
+          </material>
+        </visual>
+      </link>
+    </model>
+"""
+
+
+def blue_helipad(idx, x, y):
+    return f"""\
+    <model name="helipad_blue_{idx}">
+      <static>true</static>
+      <pose>{x:.1f} {y:.1f} 0.02 0 0 0</pose>
+      <link name="link">
+        <visual name="pad">
+          <geometry><cylinder><radius>{RADIUS}</radius><length>0.03</length></cylinder></geometry>
+          <material>
+            <ambient>0.1 0.3 0.9 1</ambient><diffuse>0.1 0.3 0.9 1</diffuse>
+            <emissive>0.03 0.09 0.27 1</emissive>
+          </material>
+        </visual>
+        <visual name="h_crossbar">
+          <pose>0 0 0.02 0 0 0</pose>
+          <geometry><box><size>0.05 0.22 0.01</size></box></geometry>
+          <material><ambient>0.95 0.95 0.95 1</ambient><diffuse>0.95 0.95 0.95 1</diffuse></material>
+        </visual>
+        <visual name="h_left_leg">
+          <pose>0 -0.09 0.02 0 0 0</pose>
+          <geometry><box><size>0.35 0.05 0.01</size></box></geometry>
+          <material><ambient>0.95 0.95 0.95 1</ambient><diffuse>0.95 0.95 0.95 1</diffuse></material>
+        </visual>
+        <visual name="h_right_leg">
+          <pose>0 0.09 0.02 0 0 0</pose>
+          <geometry><box><size>0.35 0.05 0.01</size></box></geometry>
+          <material><ambient>0.95 0.95 0.95 1</ambient><diffuse>0.95 0.95 0.95 1</diffuse></material>
+        </visual>
+      </link>
+    </model>
+"""
+
+FOOTER = """\
+  </world>
+</sdf>
+"""
+
+
+def main():
+    positions = generate_positions(NUM_ORANGE + NUM_BLUE)
+    random.shuffle(positions)
+
+    sdf = HEADER
+    for i in range(NUM_ORANGE):
+        x, y = positions[i]
+        sdf += orange_marker(i + 1, x, y)
+        print(f"  Orange marker {i+1}: ({x:.1f}, {y:.1f}) — {distance((0,0),(x,y)):.0f}m from spawn")
+
+    for i in range(NUM_BLUE):
+        x, y = positions[NUM_ORANGE + i]
+        sdf += blue_helipad(i + 1, x, y)
+        print(f"  Blue helipad  {i+1}: ({x:.1f}, {y:.1f}) — {distance((0,0),(x,y)):.0f}m from spawn")
+
+    sdf += FOOTER
+
+    with open(OUT_PATH, "w") as f:
+        f.write(sdf)
+    print(f"  Written: {OUT_PATH}")
+
+
+if __name__ == "__main__":
+    main()
