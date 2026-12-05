@@ -18,7 +18,8 @@ MAX_DIST_FROM_ORIGIN = 80
 MIN_DIST_BETWEEN = 20
 NUM_ORANGE = 2
 NUM_BLUE = 2
-RADIUS = 0.35  # 70cm diameter
+RADIUS = 0.5  # 1m diameter — larger for visibility from altitude
+HEIGHT = 0.5  # 50cm tall cylinder, sits half-embedded in terrain
 
 
 def random_point():
@@ -103,32 +104,34 @@ HEADER = """\
 
 
 def orange_marker(idx, x, y):
+    h = HEIGHT
+    h2 = h / 2
     return f"""\
     <model name="target_orange_{idx}">
       <static>true</static>
-      <pose>{x:.1f} {y:.1f} 2.0 0 0 0</pose>
+      <pose>{x:.1f} {y:.1f} {h2:.2f} 0 0 0</pose>
       <link name="link">
         <visual name="pad">
-          <geometry><cylinder><radius>{RADIUS}</radius><length>0.03</length></cylinder></geometry>
+          <geometry><cylinder><radius>{RADIUS}</radius><length>{h}</length></cylinder></geometry>
           <material>
-            <ambient>1.0 0.3 0.0 1</ambient><diffuse>1.0 0.3 0.0 1</diffuse>
-            <emissive>0.3 0.09 0.0 1</emissive>
+            <ambient>0.9 0.2 0.0 1</ambient><diffuse>0.9 0.2 0.0 1</diffuse>
+            <emissive>0.5 0.1 0.0 1</emissive>
           </material>
         </visual>
         <visual name="h_crossbar">
-          <pose>0 0 0.02 0 0 0</pose>
-          <geometry><box><size>0.05 0.22 0.01</size></box></geometry>
-          <material><ambient>0.95 0.95 0.95 1</ambient><diffuse>0.95 0.95 0.95 1</diffuse></material>
+          <pose>0 0 {h2 + 0.01:.2f} 0 0 0</pose>
+          <geometry><box><size>0.08 {RADIUS * 0.7:.2f} 0.02</size></box></geometry>
+          <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><emissive>0.3 0.3 0.3 1</emissive></material>
         </visual>
         <visual name="h_left_leg">
-          <pose>0 -0.09 0.02 0 0 0</pose>
-          <geometry><box><size>0.35 0.05 0.01</size></box></geometry>
-          <material><ambient>0.95 0.95 0.95 1</ambient><diffuse>0.95 0.95 0.95 1</diffuse></material>
+          <pose>0 {-RADIUS * 0.28:.2f} {h2 + 0.01:.2f} 0 0 0</pose>
+          <geometry><box><size>{RADIUS * 1.0:.2f} 0.08 0.02</size></box></geometry>
+          <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><emissive>0.3 0.3 0.3 1</emissive></material>
         </visual>
         <visual name="h_right_leg">
-          <pose>0 0.09 0.02 0 0 0</pose>
-          <geometry><box><size>0.35 0.05 0.01</size></box></geometry>
-          <material><ambient>0.95 0.95 0.95 1</ambient><diffuse>0.95 0.95 0.95 1</diffuse></material>
+          <pose>0 {RADIUS * 0.28:.2f} {h2 + 0.01:.2f} 0 0 0</pose>
+          <geometry><box><size>{RADIUS * 1.0:.2f} 0.08 0.02</size></box></geometry>
+          <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><emissive>0.3 0.3 0.3 1</emissive></material>
         </visual>
       </link>
     </model>
@@ -136,32 +139,34 @@ def orange_marker(idx, x, y):
 
 
 def blue_helipad(idx, x, y):
+    h = HEIGHT
+    h2 = h / 2
     return f"""\
     <model name="helipad_blue_{idx}">
       <static>true</static>
-      <pose>{x:.1f} {y:.1f} 2.0 0 0 0</pose>
+      <pose>{x:.1f} {y:.1f} {h2:.2f} 0 0 0</pose>
       <link name="link">
         <visual name="pad">
-          <geometry><cylinder><radius>{RADIUS}</radius><length>0.03</length></cylinder></geometry>
+          <geometry><cylinder><radius>{RADIUS}</radius><length>{h}</length></cylinder></geometry>
           <material>
-            <ambient>0.1 0.3 0.9 1</ambient><diffuse>0.1 0.3 0.9 1</diffuse>
-            <emissive>0.03 0.09 0.27 1</emissive>
+            <ambient>0.0 0.2 0.9 1</ambient><diffuse>0.0 0.2 0.9 1</diffuse>
+            <emissive>0.0 0.1 0.5 1</emissive>
           </material>
         </visual>
         <visual name="h_crossbar">
-          <pose>0 0 0.02 0 0 0</pose>
-          <geometry><box><size>0.05 0.22 0.01</size></box></geometry>
-          <material><ambient>0.95 0.95 0.95 1</ambient><diffuse>0.95 0.95 0.95 1</diffuse></material>
+          <pose>0 0 {h2 + 0.01:.2f} 0 0 0</pose>
+          <geometry><box><size>0.08 {RADIUS * 0.7:.2f} 0.02</size></box></geometry>
+          <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><emissive>0.3 0.3 0.3 1</emissive></material>
         </visual>
         <visual name="h_left_leg">
-          <pose>0 -0.09 0.02 0 0 0</pose>
-          <geometry><box><size>0.35 0.05 0.01</size></box></geometry>
-          <material><ambient>0.95 0.95 0.95 1</ambient><diffuse>0.95 0.95 0.95 1</diffuse></material>
+          <pose>0 {-RADIUS * 0.28:.2f} {h2 + 0.01:.2f} 0 0 0</pose>
+          <geometry><box><size>{RADIUS * 1.0:.2f} 0.08 0.02</size></box></geometry>
+          <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><emissive>0.3 0.3 0.3 1</emissive></material>
         </visual>
         <visual name="h_right_leg">
-          <pose>0 0.09 0.02 0 0 0</pose>
-          <geometry><box><size>0.35 0.05 0.01</size></box></geometry>
-          <material><ambient>0.95 0.95 0.95 1</ambient><diffuse>0.95 0.95 0.95 1</diffuse></material>
+          <pose>0 {RADIUS * 0.28:.2f} {h2 + 0.01:.2f} 0 0 0</pose>
+          <geometry><box><size>{RADIUS * 1.0:.2f} 0.08 0.02</size></box></geometry>
+          <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><emissive>0.3 0.3 0.3 1</emissive></material>
         </visual>
       </link>
     </model>

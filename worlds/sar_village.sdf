@@ -175,29 +175,29 @@
     <!-- Orange helipad with white H (75cm diameter) -->
     <model name="target_orange">
       <static>true</static>
-      <pose>-15 30 0.02 0 0 0</pose>
+      <pose>-15 30 0.25 0 0 0</pose>
       <link name="link">
         <visual name="pad">
-          <geometry><cylinder><radius>0.375</radius><length>0.03</length></cylinder></geometry>
+          <geometry><cylinder><radius>0.5</radius><length>0.5</length></cylinder></geometry>
           <material>
-            <ambient>1.0 0.3 0.0 1</ambient><diffuse>1.0 0.3 0.0 1</diffuse>
-            <emissive>0.3 0.09 0.0 1</emissive>
+            <ambient>0.9 0.2 0.0 1</ambient><diffuse>0.9 0.2 0.0 1</diffuse>
+            <emissive>0.5 0.1 0.0 1</emissive>
           </material>
         </visual>
         <visual name="h_crossbar">
-          <pose>0 0 0.02 0 0 0</pose>
-          <geometry><box><size>0.05 0.25 0.01</size></box></geometry>
-          <material><ambient>0.95 0.95 0.95 1</ambient><diffuse>0.95 0.95 0.95 1</diffuse></material>
+          <pose>0 0 0.26 0 0 0</pose>
+          <geometry><box><size>0.08 0.35 0.02</size></box></geometry>
+          <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><emissive>0.3 0.3 0.3 1</emissive></material>
         </visual>
         <visual name="h_left_leg">
-          <pose>0 -0.10 0.02 0 0 0</pose>
-          <geometry><box><size>0.40 0.05 0.01</size></box></geometry>
-          <material><ambient>0.95 0.95 0.95 1</ambient><diffuse>0.95 0.95 0.95 1</diffuse></material>
+          <pose>0 -0.14 0.26 0 0 0</pose>
+          <geometry><box><size>0.50 0.08 0.02</size></box></geometry>
+          <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><emissive>0.3 0.3 0.3 1</emissive></material>
         </visual>
         <visual name="h_right_leg">
-          <pose>0 0.10 0.02 0 0 0</pose>
-          <geometry><box><size>0.40 0.05 0.01</size></box></geometry>
-          <material><ambient>0.95 0.95 0.95 1</ambient><diffuse>0.95 0.95 0.95 1</diffuse></material>
+          <pose>0 0.14 0.26 0 0 0</pose>
+          <geometry><box><size>0.50 0.08 0.02</size></box></geometry>
+          <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><emissive>0.3 0.3 0.3 1</emissive></material>
         </visual>
       </link>
     </model>
@@ -237,29 +237,29 @@
     <!-- Blue helipad with white H (75cm diameter) — precision landing target -->
     <model name="helipad_blue">
       <static>true</static>
-      <pose>10 -25 0.02 0 0 0</pose>
+      <pose>10 -25 0.25 0 0 0</pose>
       <link name="link">
         <visual name="pad">
-          <geometry><cylinder><radius>0.375</radius><length>0.03</length></cylinder></geometry>
+          <geometry><cylinder><radius>0.5</radius><length>0.5</length></cylinder></geometry>
           <material>
-            <ambient>0.1 0.3 0.9 1</ambient><diffuse>0.1 0.3 0.9 1</diffuse>
-            <emissive>0.03 0.09 0.27 1</emissive>
+            <ambient>0.0 0.2 0.9 1</ambient><diffuse>0.0 0.2 0.9 1</diffuse>
+            <emissive>0.0 0.1 0.5 1</emissive>
           </material>
         </visual>
         <visual name="h_crossbar">
-          <pose>0 0 0.02 0 0 0</pose>
-          <geometry><box><size>0.05 0.25 0.01</size></box></geometry>
-          <material><ambient>0.95 0.95 0.95 1</ambient><diffuse>0.95 0.95 0.95 1</diffuse></material>
+          <pose>0 0 0.26 0 0 0</pose>
+          <geometry><box><size>0.08 0.35 0.02</size></box></geometry>
+          <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><emissive>0.3 0.3 0.3 1</emissive></material>
         </visual>
         <visual name="h_left_leg">
-          <pose>0 -0.10 0.02 0 0 0</pose>
-          <geometry><box><size>0.40 0.05 0.01</size></box></geometry>
-          <material><ambient>0.95 0.95 0.95 1</ambient><diffuse>0.95 0.95 0.95 1</diffuse></material>
+          <pose>0 -0.14 0.26 0 0 0</pose>
+          <geometry><box><size>0.50 0.08 0.02</size></box></geometry>
+          <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><emissive>0.3 0.3 0.3 1</emissive></material>
         </visual>
         <visual name="h_right_leg">
-          <pose>0 0.10 0.02 0 0 0</pose>
-          <geometry><box><size>0.40 0.05 0.01</size></box></geometry>
-          <material><ambient>0.95 0.95 0.95 1</ambient><diffuse>0.95 0.95 0.95 1</diffuse></material>
+          <pose>0 0.14 0.26 0 0 0</pose>
+          <geometry><box><size>0.50 0.08 0.02</size></box></geometry>
+          <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><emissive>0.3 0.3 0.3 1</emissive></material>
         </visual>
       </link>
     </model>
