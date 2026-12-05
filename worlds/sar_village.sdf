@@ -172,13 +172,13 @@
 
     <!-- ============ SAR TARGETS (bright markers) ============ -->
 
-    <!-- Orange distress marker -->
+    <!-- Orange casualty marker (75cm diameter) -->
     <model name="target_orange">
       <static>true</static>
-      <pose>-15 30 0.05 0 0 0</pose>
+      <pose>-15 30 0.02 0 0 0</pose>
       <link name="link">
         <visual name="visual">
-          <geometry><cylinder><radius>1.0</radius><length>0.1</length></cylinder></geometry>
+          <geometry><cylinder><radius>0.375</radius><length>0.03</length></cylinder></geometry>
           <material>
             <ambient>1.0 0.5 0.0 1</ambient><diffuse>1.0 0.5 0.0 1</diffuse>
             <emissive>0.3 0.15 0.0 1</emissive>
@@ -187,13 +187,13 @@
       </link>
     </model>
 
-    <!-- Red marker -->
+    <!-- Red marker (75cm diameter) -->
     <model name="target_red">
       <static>true</static>
-      <pose>20 -18 0.05 0 0 0</pose>
+      <pose>20 -18 0.02 0 0 0</pose>
       <link name="link">
         <visual name="visual">
-          <geometry><cylinder><radius>0.8</radius><length>0.1</length></cylinder></geometry>
+          <geometry><cylinder><radius>0.375</radius><length>0.03</length></cylinder></geometry>
           <material>
             <ambient>0.9 0.1 0.1 1</ambient><diffuse>0.9 0.1 0.1 1</diffuse>
             <emissive>0.3 0.03 0.03 1</emissive>
@@ -202,13 +202,13 @@
       </link>
     </model>
 
-    <!-- Yellow marker -->
+    <!-- Yellow marker (75cm diameter) -->
     <model name="target_yellow">
       <static>true</static>
-      <pose>35 -10 0.05 0 0 0</pose>
+      <pose>35 -10 0.02 0 0 0</pose>
       <link name="link">
         <visual name="visual">
-          <geometry><cylinder><radius>1.2</radius><length>0.1</length></cylinder></geometry>
+          <geometry><cylinder><radius>0.375</radius><length>0.03</length></cylinder></geometry>
           <material>
             <ambient>1.0 0.9 0.1 1</ambient><diffuse>1.0 0.9 0.1 1</diffuse>
             <emissive>0.3 0.27 0.03 1</emissive>
@@ -219,29 +219,44 @@
 
     <!-- ============ STRUCTURES ============ -->
 
-    <!-- Landing pad with H -->
-    <model name="landing_pad">
+    <!-- Blue helipad with white H (75cm diameter) — precision landing target -->
+    <model name="helipad_blue">
       <static>true</static>
-      <pose>0 0 0.02 0 0 0</pose>
+      <pose>10 -25 0.02 0 0 0</pose>
       <link name="link">
         <visual name="pad">
-          <geometry><cylinder><radius>3</radius><length>0.02</length></cylinder></geometry>
-          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse></material>
+          <geometry><cylinder><radius>0.375</radius><length>0.03</length></cylinder></geometry>
+          <material>
+            <ambient>0.1 0.3 0.9 1</ambient><diffuse>0.1 0.3 0.9 1</diffuse>
+            <emissive>0.03 0.09 0.27 1</emissive>
+          </material>
         </visual>
-        <visual name="h_bar">
-          <pose>0 0 0.03 0 0 0</pose>
-          <geometry><box><size>0.4 2.0 0.02</size></box></geometry>
-          <material><ambient>0.2 0.2 0.8 1</ambient><diffuse>0.2 0.2 0.8 1</diffuse></material>
+        <visual name="h_crossbar">
+          <pose>0 0 0.02 0 0 0</pose>
+          <geometry><box><size>0.05 0.25 0.01</size></box></geometry>
+          <material><ambient>0.95 0.95 0.95 1</ambient><diffuse>0.95 0.95 0.95 1</diffuse></material>
         </visual>
-        <visual name="h_left">
-          <pose>0 -0.8 0.03 0 0 0</pose>
-          <geometry><box><size>1.6 0.4 0.02</size></box></geometry>
-          <material><ambient>0.2 0.2 0.8 1</ambient><diffuse>0.2 0.2 0.8 1</diffuse></material>
+        <visual name="h_left_leg">
+          <pose>0 -0.10 0.02 0 0 0</pose>
+          <geometry><box><size>0.40 0.05 0.01</size></box></geometry>
+          <material><ambient>0.95 0.95 0.95 1</ambient><diffuse>0.95 0.95 0.95 1</diffuse></material>
         </visual>
-        <visual name="h_right">
-          <pose>0 0.8 0.03 0 0 0</pose>
-          <geometry><box><size>1.6 0.4 0.02</size></box></geometry>
-          <material><ambient>0.2 0.2 0.8 1</ambient><diffuse>0.2 0.2 0.8 1</diffuse></material>
+        <visual name="h_right_leg">
+          <pose>0 0.10 0.02 0 0 0</pose>
+          <geometry><box><size>0.40 0.05 0.01</size></box></geometry>
+          <material><ambient>0.95 0.95 0.95 1</ambient><diffuse>0.95 0.95 0.95 1</diffuse></material>
+        </visual>
+      </link>
+    </model>
+
+    <!-- Home base pad (grey circle at spawn point, visual only) -->
+    <model name="home_pad">
+      <static>true</static>
+      <pose>0 0 0.01 0 0 0</pose>
+      <link name="link">
+        <visual name="pad">
+          <geometry><cylinder><radius>2.0</radius><length>0.02</length></cylinder></geometry>
+          <material><ambient>0.5 0.5 0.5 1</ambient><diffuse>0.5 0.5 0.5 1</diffuse></material>
         </visual>
       </link>
     </model>
