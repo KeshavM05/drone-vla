@@ -250,7 +250,6 @@ class SwarmBridge:
         self.add_log("info", f"Analyzing scene from drone {drone_id} camera...", "cv")
         try:
             description = await self._vision.aanalyze_jpeg(frame)
-            self.add_log("info", f"VISION (drone {drone_id}): {description}", "cv")
             return {
                 "type": "scene_analysis",
                 "drone_id": drone_id,
