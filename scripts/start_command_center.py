@@ -32,7 +32,7 @@ def discover_camera_topics(num_drones: int) -> dict[int, str]:
         ["ros2", "topic", "list"], capture_output=True, text=True, timeout=5
     )
     topics = result.stdout.strip().split("\n") if result.returncode == 0 else []
-    camera_topics = [t for t in topics if "imager/image" in t and "sensor_msgs" not in t]
+    camera_topics = [t for t in topics if t.endswith("imager/image")]
 
     mapping: dict[int, str] = {}
     for topic in camera_topics:
