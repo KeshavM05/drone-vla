@@ -211,11 +211,12 @@ class SwarmManager(Node):
 
     def _handle_landing(self):
         landing_drones = [d for d in self.drones if d.id in self._landing_ids]
-        if self._elapsed() < 1.0:
+        if self._elapsed() < 2.0:
             for d in landing_drones:
                 d.command_land()
-        all_landed = all(not d.is_armed for d in landing_drones)
-        if all_landed or self._elapsed() > 30.0:
+        all_disarmed = all(not d.is_armed for d in landing_drones)
+        landed = (all_disarmed and self._elapsed() > 5.0) or self._elapsed() > 30.0
+        if landed:
             still_flying = any(
                 d.is_armed for d in self.drones if d.id not in self._landing_ids
             )
