@@ -150,6 +150,26 @@ class MissionExecutor:
                                 Waypoint(lat=pt.lat, lon=pt.lon, alt_m=alt)
                             ]
 
+            case MissionType.GOTO:
+                for drone in drones:
+                    if command.target_point:
+                        plans[drone.drone_id] = [
+                            Waypoint(lat=command.target_point.lat,
+                                     lon=command.target_point.lon, alt_m=alt)
+                        ]
+                    else:
+                        plans[drone.drone_id] = [
+                            Waypoint(lat=drone.lat, lon=drone.lon, alt_m=alt)
+                        ]
+
+            case MissionType.LOITER:
+                for drone in drones:
+                    lat = command.center_point.lat if command.center_point else drone.lat
+                    lon = command.center_point.lon if command.center_point else drone.lon
+                    plans[drone.drone_id] = [
+                        Waypoint(lat=lat, lon=lon, alt_m=alt)
+                    ]
+
         return plans
 
     async def _execute_rth(self, command: MissionCommand) -> ActiveMission:

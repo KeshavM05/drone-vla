@@ -21,6 +21,7 @@ class MissionType(str, Enum):
     SCENE_ANALYSIS = "scene_analysis"
     SET_HEADING = "set_heading"
     PRECISION_LAND = "precision_land"
+    GOTO = "goto"
 
 
 class FormationType(str, Enum):

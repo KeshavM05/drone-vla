@@ -167,10 +167,31 @@ class SwarmBridge:
 
         if mt == MissionType.LOITER:
             drone_ids = cmd.assignment.drone_ids or [d.id for d in self._swarm.drones]
-            for did in drone_ids:
-                self._swarm._tasks.pop(did, None)
-            self.add_log("info", f"LOITER: drones {drone_ids} holding position", "executor")
+            alt = cmd.altitude_agl_m
+            if alt:
+                for did in drone_ids:
+                    drone = next((d for d in self._swarm.drones if d.id == did), None)
+                    if drone and drone.pos.valid:
+                        self._swarm.assign_gps_waypoints(did, [(drone.lat, drone.lon, alt)])
+                self.add_log("info", f"LOITER: drones {drone_ids} at {alt:.0f}m", "executor")
+            else:
+                for did in drone_ids:
+                    self._swarm._tasks.pop(did, None)
+                self.add_log("info", f"LOITER: drones {drone_ids} holding position", "executor")
             return {"type": "loiter", "drones": drone_ids}
+
+        if mt == MissionType.GOTO:
+            drone_ids = cmd.assignment.drone_ids or [d.id for d in self._swarm.drones]
+            alt = cmd.altitude_agl_m or 20.0
+            for did in drone_ids:
+                drone = next((d for d in self._swarm.drones if d.id == did), None)
+                if drone:
+                    lat = cmd.target_point.lat if cmd.target_point else drone.lat
+                    lon = cmd.target_point.lon if cmd.target_point else drone.lon
+                    self._swarm.assign_gps_waypoints(did, [(lat, lon, alt)])
+            dest = f"({cmd.target_point.lat:.6f}, {cmd.target_point.lon:.6f})" if cmd.target_point else "current pos"
+            self.add_log("info", f"GOTO: drones {drone_ids} → {dest} at {alt:.0f}m", "executor")
+            return {"type": "goto", "drones": drone_ids, "altitude_m": alt}
 
         if mt == MissionType.SET_HEADING:
             drone_ids = cmd.assignment.drone_ids or [1]

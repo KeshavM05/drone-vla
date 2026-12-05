@@ -63,7 +63,12 @@ Respond with ONLY valid JSON (no markdown, no explanation):
 
 MissionCommand fields:
 - mission_type: area_search | perimeter_patrol | formation_flight | point_inspection | \
-relay_station | return_to_home | takeoff | land | loiter | scene_analysis | set_heading | precision_land
+relay_station | return_to_home | takeoff | land | loiter | scene_analysis | set_heading | precision_land | goto
+  goto: "go to altitude 25m", "fly to 30 meters", "move north 50m", "go to the warehouse", \
+"change altitude to 20m", "climb to 40m", "descend to 10m" — moves the drone to a \
+position and/or altitude. Use target_point for a destination (GPS), or just altitude_agl_m \
+for a pure altitude change (drone holds its current lat/lon). This is the go-to (pun intended) \
+for any "move to" / "fly to" / "go to" / "change altitude" command.
   scene_analysis: "what do you see?", "describe what's below", "analyze the scene", \
 "report what you see" — triggers camera frame analysis via Claude Vision. \
 Assign to the drone whose camera should be used (default: drone 1).
