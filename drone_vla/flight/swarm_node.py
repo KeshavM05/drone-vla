@@ -119,6 +119,9 @@ class SwarmManager(Node):
             self._handle_in_flight()
         elif self.state == SwarmState.LANDING:
             self._handle_landing()
+        elif self.state == SwarmState.LANDED:
+            for d in self.drones:
+                d.publish_offboard_mode()
 
     def _handle_init(self):
         for d in self.drones:
@@ -138,13 +141,6 @@ class SwarmManager(Node):
                     f"[Drone {d.id}] armed={d.is_armed} offboard={d.is_offboard} "
                     f"pos_valid={d.pos.valid}"
                 )
-
-        if self._elapsed() > 2.0 and not self._armed_sent:
-            for d in self.drones:
-                d.set_offboard_mode()
-                d.arm(force=True)
-            self._armed_sent = True
-            self._set_state(SwarmState.ARMING)
 
     def _handle_arming(self):
         for d in self.drones:
@@ -210,10 +206,11 @@ class SwarmManager(Node):
                     d.publish_trajectory(0.0, 0.0, z, yaw)
 
     def _handle_landing(self):
-        if self._elapsed() < 0.5:
+        if self._elapsed() < 1.0:
             for d in self.drones:
                 d.command_land()
-        if self._elapsed() > 20.0:
+        all_disarmed = all(not d.is_armed for d in self.drones)
+        if all_disarmed or self._elapsed() > 30.0:
             self._set_state(SwarmState.LANDED)
 
     def assign_task(self, drone_id: int, waypoints: list[tuple[float, float, float]]):
@@ -248,28 +245,24 @@ class SwarmManager(Node):
             else self.drones
         )
         for d in targets:
-            if not d.is_armed:
-                d.set_offboard_mode()
-                d.arm(force=True)
-                self.get_logger().info(f"Drone {d.id}: force-arm for takeoff")
+            d.set_offboard_mode()
+            d.arm(force=True)
+            self.get_logger().info(f"Drone {d.id}: arm + offboard for takeoff")
         self._armed_sent = True
-        if self.state in (SwarmState.INITIALIZING, SwarmState.PREFLIGHT):
+        if self.state != SwarmState.IN_FLIGHT:
             self._set_state(SwarmState.ARMING)
-        elif self.state in (SwarmState.LANDING, SwarmState.LANDED):
-            self._set_state(SwarmState.ARMING)
-        elif self.state == SwarmState.ARMED:
-            self._set_state(SwarmState.IN_FLIGHT)
 
     def command_land(self, drone_ids: list[int] | None = None):
-        if drone_ids is None:
+        targets = drone_ids or [d.id for d in self.drones]
+        for did in targets:
+            self._tasks.pop(did, None)
+            drone = next((d for d in self.drones if d.id == did), None)
+            if drone:
+                drone.command_land()
+                self.get_logger().info(f"Drone {did}: land command sent")
+        if set(targets) == {d.id for d in self.drones}:
             self._tasks.clear()
             self._set_state(SwarmState.LANDING)
-        else:
-            for did in drone_ids:
-                self._tasks.pop(did, None)
-                drone = next((d for d in self.drones if d.id == did), None)
-                if drone:
-                    drone.command_land()
 
     def command_yaw(self, drone_id: int, heading_deg: float):
         drone = next((d for d in self.drones if d.id == drone_id), None)
