@@ -63,7 +63,7 @@ class DroneTask:
 class SwarmManager(Node):
     def __init__(
         self,
-        num_drones: int = 3,
+        num_drones: int = 2,
         ca_config: CAConfig | None = None,
         tick_rate_hz: float = 10.0,
         home_lat: float = 47.397742,

@@ -146,7 +146,7 @@ def main():
     import argparse
     ap = argparse.ArgumentParser(description="Drone VLA Command Center")
     ap.add_argument("--live", action="store_true", help="Connect to PX4 SITL via ROS2")
-    ap.add_argument("--drones", type=int, default=3, help="Number of drones (default: 3)")
+    ap.add_argument("--drones", type=int, default=int(os.environ.get("NUM_DRONES", 2)), help="Number of drones (default: $NUM_DRONES or 2)")
     ap.add_argument("--port", type=int, default=8080, help="HTTP port (default: 8080)")
     args = ap.parse_args()
 
