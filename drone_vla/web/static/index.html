@@ -343,13 +343,17 @@ globalThis.tailwind.config = {
 
         <!-- System Logs -->
         <article class="flex-1 min-h-0 rounded-md bg-dark-surface-container border border-dark-outline-variant overflow-hidden flex flex-col">
-          <button id="btn-logs" type="button" aria-expanded="true" class="w-full px-gutter-md py-gutter-sm bg-dark-surface-container-low border-b border-dark-outline-variant flex items-center justify-between gap-gutter-sm">
-            <div class="flex items-center gap-gutter-xs">
+          <div class="w-full px-gutter-md py-gutter-sm bg-dark-surface-container-low border-b border-dark-outline-variant flex items-center justify-between gap-gutter-sm">
+            <button id="btn-logs" type="button" aria-expanded="true" class="flex items-center gap-gutter-xs">
               <span class="material-symbols-outlined text-title-sm text-dark-on-surface-variant">terminal</span>
               <span class="font-title text-title-sm text-dark-on-surface">System Logs</span>
-            </div>
-            <span id="logs-chevron" class="material-symbols-outlined text-title-sm text-dark-on-surface-variant">expand_more</span>
-          </button>
+              <span id="logs-chevron" class="material-symbols-outlined text-title-sm text-dark-on-surface-variant">expand_more</span>
+            </button>
+            <button id="btn-copy-logs" type="button" title="Copy all logs" class="flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-sm bg-dark-surface-container-high hover:bg-dark-surface-container text-dark-on-surface-variant text-mono-sm font-mono transition-colors">
+              <span class="material-symbols-outlined text-body-sm">content_copy</span>
+              <span>Copy</span>
+            </button>
+          </div>
           <div id="logs-body" class="flex-1 p-gutter-sm flex flex-col justify-start gap-gutter-xs overflow-y-auto bg-dark-surface-container"></div>
         </article>
       </aside>
@@ -821,6 +825,21 @@ globalThis.tailwind.config = {
     this.setAttribute('aria-expanded', String(!expanded));
     document.getElementById('logs-body').classList.toggle('hidden', expanded);
     document.getElementById('logs-chevron').textContent = expanded ? 'chevron_right' : 'expand_more';
+  });
+
+  // Copy all logs
+  document.getElementById('btn-copy-logs').addEventListener('click', function(e) {
+    e.stopPropagation();
+    var body = document.getElementById('logs-body');
+    var lines = Array.from(body.children).reverse().map(function(row) {
+      return row.textContent.trim();
+    });
+    navigator.clipboard.writeText(lines.join('\n')).then(function() {
+      var btn = document.getElementById('btn-copy-logs');
+      var orig = btn.innerHTML;
+      btn.innerHTML = '<span class="material-symbols-outlined text-body-sm">check</span><span>Copied</span>';
+      setTimeout(function() { btn.innerHTML = orig; }, 1500);
+    });
   });
 
   // Vision toggle
