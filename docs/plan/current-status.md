@@ -24,8 +24,12 @@ Last updated: 2026-12-05 (Day 8, EC2 Full Stack Bring-Up)
 
 ### Dec 4 - Markers + State Machine + Copy Logs
 - **Orange markers are now helipads**: Added white H pattern (crossbar + legs) to orange markers — was just a flat disc, now matches blue helipad design
-- **Deeper orange color**: Changed from 1.0/0.5/0.0 (looked yellow) to 1.0/0.3/0.0 (true orange, still in HSV H[5-25] detection range)
-- **Raised marker z-height**: From 0.02 to 2.0m in baylands generator — uneven terrain was hiding some markers below ground
+- **Deeper orange color**: Changed to 0.9/0.2/0.0 with strong emissive 0.5/0.1/0.0 (earlier 1.0/0.3/0.0 still looked yellow under Gazebo lighting)
+- **Markers half-embedded in ground**: 1m diameter, 50cm tall cylinders at z=0.25 (bottom at ground level, top at 0.5m) — visible from altitude, not floating
+- **White H with emissive glow**: Larger proportional H letters on both orange and blue, with emissive material so they're visible from drone cameras
+- **Generator copies to PX4**: `generate_baylands_sar.py` now copies the SDF to `~/PX4-Autopilot/Tools/simulation/gz/worlds/` so Gazebo loads the latest version
+- **Consistent naming**: Orange markers renamed from `target_orange` to `helipad_orange` to match `helipad_blue`
+- **2-drone default**: SwarmManager and CC both default to 2 drones (was 3, causing phantom 3rd drone in UI)
 - **Fixed takeoff**: `command_takeoff()` now force-arms drones from any swarm state (was silently doing nothing if swarm had auto-progressed to IN_FLIGHT)
 - **Command-driven state machine**: PREFLIGHT no longer auto-arms after 2s — waits for explicit takeoff command. Status properly shows: preflight → arming → armed → in_flight → landing → landed
 - **Repeatable takeoff/land cycle**: Tracks `_landing_ids` and `_arming_ids` per drone. Land then takeoff works indefinitely. Single-drone land shows "landing" then returns to "in_flight" when other drones still flying

@@ -31,6 +31,14 @@ tags:
 - Updated `start_px4_swarm.sh` with `DRONE_MODELS` env var for per-drone camera models (default: drone 1 = 45° scout, drone 2 = nadir lander)
 - Deduplication: markers within 10m of an existing sighting are ignored. Lander won't be re-dispatched if already servoing.
 
+### Marker Polish + Drone Count Fix
+- Orange color deepened to 0.9/0.2/0.0 with 0.5 emissive (previous 1.0/0.3/0.0 still looked yellow in Gazebo)
+- Markers now 1m diameter, 50cm tall cylinders half-embedded at z=0.25 (was 70cm thin disc floating at z=2.0)
+- White H has emissive glow for visibility from altitude
+- Generator copies SDF to PX4’s worlds dir (was writing to project `worlds/` but Gazebo loads from `~/PX4-Autopilot/Tools/simulation/gz/worlds/`)
+- Renamed `target_orange` → `helipad_orange` for consistency with `helipad_blue`
+- Fixed phantom 3rd drone in CC: SwarmManager + start_command_center.py both defaulted to 3 drones, now default to 2
+
 ## Dec 4, 2026 - Day 7 (EC2 + NLP + worlds)
 
 **Plan:** Fix EC2 Gazebo crashes, add new mission types, improve sim worlds
