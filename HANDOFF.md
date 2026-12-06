@@ -18,7 +18,7 @@ Build AegisSwarm: a natural language drone swarm command-and-control system usin
 - SAR markers: `helipad_orange` + `helipad_blue` — 1m diameter, 50cm tall, half-embedded in ground, white H with emissive glow
 - Generator copies SDF to PX4's worlds dir so Gazebo loads the latest
 
-**Last verified:** Dec 4, local. Swarm + CC launched, telemetry flowing, markers visible and correctly colored in Gazebo. Scout-and-land NOT tested end-to-end yet (code complete, needs live flight test).
+**Last verified:** Dec 5, local. Swarm + CC launched, telemetry flowing, markers visible and correctly colored in Gazebo. Scout-and-land NOT tested end-to-end yet (code complete, needs live flight test).
 
 ### EC2 (g5.4xlarge at 13.220.22.144)
 
@@ -34,7 +34,7 @@ Build AegisSwarm: a natural language drone swarm command-and-control system usin
 - Real hardware integration (no gimbal — using fixed 45° camera angle)
 - End-to-end test of scout-and-land (fly scout over markers, verify lander dispatches)
 
-**Build/test status:** No formal test suite. Verification is manual: start the swarm, open the CC, issue commands.
+**Build/test status:** No formal test suite. Verification is manual: start the swarm, open the CC, issue commands. Last verified: Dec 5, both local and EC2.
 
 ## 3. Files involved
 
@@ -54,7 +54,8 @@ drone_vla/nlp/intent_parser.py     — Claude Bedrock NLP: text → MissionComma
 worlds/sar_village.sdf             — SAR village world (markers updated: helipad_orange, 1m, half-embedded)
 worlds/baylands_sar.sdf            — Baylands world (regenerated each launch, random marker positions)
 guides/ec2-remote-sim.md           — EC2 setup guide with all bugs/fixes documented
-docs/plan/daily-log.md             — Daily build journal
+docs/guides/command-center.md      — Command Center feature docs + API reference
+docs/plan/daily-log.md             — Daily build journal (Day 1–8)
 docs/plan/current-status.md        — Living status snapshot
 ```
 
@@ -79,17 +80,17 @@ docs/plan/current-status.md        — Living status snapshot
 ### EC2 agent commits (on master, pushed):
 
 - `e722f5e` — Fix camera topic discovery matching theora/compressed variants
+  - `scripts/start_command_center.py:35` — changed `"imager/image" in t` to `t.endswith("imager/image")`
 - `7f27f69` — Document EC2 full stack bring-up: bugs, fixes, g5.4xlarge sizing
+  - `guides/ec2-remote-sim.md` — full rewrite with g5.4xlarge, dynamic IP, 5 critical bugs/fixes
+  - `docs/guides/command-center.md` — updated camera performance section
+  - `docs/plan/daily-log.md` — added Day 8 entry
+  - `docs/plan/current-status.md` — added Dec 5 EC2 section
 
-### Uncommitted:
+### Housekeeping commit (Dec 6):
 
-- `worlds/baylands_sar.sdf` — regenerated each launch with random positions, no need to commit
-- `docs/plan/current-status.md` and `docs/plan/daily-log.md` — updated via OpenKnowledge MCP (writes to main repo `~/drone-vla/docs/`, not worktree); need `cd ~/drone-vla && git add docs/ && git commit && git push`
-
-### Worktree:
-
-- Working in `/home/keshav/drone-vla/.claude/worktrees/fix-markers` (branch `worktree-fix-markers`)
-- All code pushed to master via `git push origin worktree-fix-markers:master`
+- `699d828` — Update HANDOFF.md with local agent progress alongside EC2 agent
+- Doc updates committed: marker polish details in current-status.md and daily-log.md
 
 ## 5. What failed and why
 
@@ -113,26 +114,25 @@ docs/plan/current-status.md        — Living status snapshot
 
 ### EC2 agent
 
-- DO NOT REPEAT: Using `ros-humble-ros-gz-image` on EC2 for Gazebo Harmonic camera bridges. The package is built against Gazebo Fortress (gz-transport12) and silently fails with Harmonic (gz-transport13). Must install `ros-humble-ros-gzharmonic-image` from the OSRF repo.
+- DO NOT REPEAT: Using `ros-humble-ros-gz-image` on EC2 for Gazebo Harmonic camera bridges. The bridge process runs and creates ROS2 publishers, but forwards zero messages (`ros2 topic hz` shows 0 Hz). The package is built against Gazebo Fortress (gz-transport12) and silently fails with Harmonic (gz-transport13). Must install `ros-humble-ros-gzharmonic-image` from the OSRF repo at `packages.osrfoundation.org/gazebo/ubuntu-stable`.
 
-- DO NOT REPEAT: Filtering camera topics with `"imager/image" in t`. Matches theora/compressed variants. Use `t.endswith("imager/image")`.
+- DO NOT REPEAT: Filtering camera topics with `"imager/image" in t`. This matches `/imager/image/theora`, `/imager/image/compressed`, and `/imager/image/compressedDepth` in addition to the raw image topic. The last match wins in the dict assignment, so the CC subscribes to a theora topic with no raw data. Use `t.endswith("imager/image")` instead.
 
-- DO NOT REPEAT: Starting PX4 instance 2+ with `PX4_GZ_STANDALONE=1` without first creating the model via `gz service`. PX4 does not reliably auto-spawn in standalone mode.
+- DO NOT REPEAT: Starting PX4 instance 2+ with `PX4_GZ_STANDALONE=1` without first creating the model in Gazebo via `gz service -s "/world/${GZ_WORLD}/create"`. PX4 does not reliably auto-spawn models in standalone mode. `gz model --list` will only show drone 1.
 
-- DO NOT REPEAT: Running full sim on g5.2xlarge (32GB RAM). Gazebo alone uses ~27GB. OOM killer takes out sshd. Minimum is g5.4xlarge (64GB). Add 8GB swap and protect sshd with `oom_score_adj=-1000`.
+- DO NOT REPEAT: Running the full sim (Gazebo + 2 camera drones + CC) on g5.2xlarge (32GB RAM). Gazebo alone uses ~27GB. The OOM killer takes out sshd and the CC within minutes. Minimum is g5.4xlarge (64GB). Also add 8GB swap and protect sshd with `oom_score_adj=-1000`.
 
-- DO NOT REPEAT: Using two-argument `ros2 run ros_gz_image image_bridge "$GZ_TOPIC" "$ROS_TOPIC"`. Creates split input/output topics. Use single-argument form.
+- DO NOT REPEAT: Using two-argument `ros2 run ros_gz_image image_bridge "$GZ_TOPIC" "$ROS_TOPIC"`. This creates split input/output topics. Use single-argument form: `ros2 run ros_gz_image image_bridge "$GZ_TOPIC"`.
 
-- DO NOT REPEAT: Running `ros2 topic list` without resetting the daemon first on EC2. Run `ros2 daemon stop && ros2 daemon start` before.
+- DO NOT REPEAT: Running `ros2 topic list` without resetting the daemon first on EC2. The daemon can get stuck with xmlrpc errors. Always run `ros2 daemon stop && ros2 daemon start` before `ros2 topic list`.
 
 - DO NOT REPEAT: Installing `ultralytics` via pip without pinning setuptools after. It upgrades setuptools to 84.x which breaks colcon builds. Run `pip install setuptools==75.0.0` after.
 
 ## 6. Next step
 
-**First action:** Test scout-and-land end-to-end locally. Start the 2-drone swarm (`PX4_GZ_WORLD=baylands_sar bash ~/drone-vla/scripts/start_px4_swarm.sh 2`), start CC (`python3 ~/drone-vla/scripts/start_command_center.py --live --drones 2`), issue "takeoff", then fly drone 1 (scout) toward a marker and verify `_scout_tick()` detects it and dispatches drone 2 (lander) to the estimated GPS.
+**First action:** Save `/tmp/launch_v3.sh` from EC2 into the repo as `scripts/ec2_launch.sh` so it survives instance replacement. SSH to EC2 (`ssh ubuntu@13.220.22.144`), `cat /tmp/launch_v3.sh`, save locally, commit.
 
 **Then:**
-1. Save `/tmp/launch_v3.sh` from EC2 into the repo as `scripts/ec2_launch.sh`
-2. Commit the OpenKnowledge doc changes from main repo: `cd ~/drone-vla && git add docs/ && git commit -m "Update docs" && git push`
-3. Stop EC2 if not actively testing: `aws ec2 stop-instances --instance-ids i-0005c4f8965277c95 --region us-east-1`
-4. Consider attaching an elastic IP to the EC2 instance
+1. Stop the EC2 instance if not actively testing (it's running and costing $2.42/hr): `aws ec2 stop-instances --instance-ids i-0005c4f8965277c95 --region us-east-1`
+2. Test scout-and-land end-to-end: start 2-drone swarm with mixed models (drone 1 = 45° scout, drone 2 = nadir lander), fly drone 1 over markers, verify it detects and dispatches drone 2 to land
+3. Consider attaching an elastic IP to avoid IP churn, or build the IP lookup into the launch workflow
