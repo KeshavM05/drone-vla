@@ -12,8 +12,8 @@ import numpy as np
 
 logger = logging.getLogger(__name__)
 
-TARGET_W = 480
-TARGET_H = 360
+TARGET_W = 640
+TARGET_H = 480
 MIN_INTERVAL = 0.25
 
 

@@ -14,13 +14,13 @@ from dataclasses import dataclass
 
 logger = logging.getLogger(__name__)
 
-FRAME_W = 480
-FRAME_H = 360
+FRAME_W = 640
+FRAME_H = 480
 CAMERA_HFOV_DEG = 80.0
 
 DESCENT_RATE = 0.5
 MIN_LAND_ALT = 1.5
-MAX_CENTER_ERR_PX = 40
+MAX_CENTER_ERR_PX = 50
 APPROACH_ALT = 8.0
 
 

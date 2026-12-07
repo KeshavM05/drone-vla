@@ -14,8 +14,8 @@ from drone_vla.flight.geo import offset_gps
 
 logger = logging.getLogger(__name__)
 
-FRAME_W = 480
-FRAME_H = 360
+FRAME_W = 640
+FRAME_H = 480
 CAMERA_PITCH_RAD = 0.7854  # 45 degrees
 CAMERA_HFOV_RAD = math.radians(80.0)
 CAMERA_VFOV_RAD = CAMERA_HFOV_RAD * (FRAME_H / FRAME_W)

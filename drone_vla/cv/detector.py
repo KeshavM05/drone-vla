@@ -21,7 +21,7 @@ COLOR_RANGES: dict[str, tuple[np.ndarray, np.ndarray]] = {
     "blue": (np.array([100, 120, 80]), np.array([130, 255, 255])),
 }
 
-MIN_MARKER_AREA = 300
+MIN_MARKER_AREA = 150
 MORPH_KERNEL = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5))
 
 BOX_COLORS = {
@@ -58,7 +58,7 @@ class DetectionManager:
     def __init__(
         self,
         yolo_model: str = "yolov8n.pt",
-        confidence: float = 0.4,
+        confidence: float = 0.3,
         inference_interval: float = 0.2,
         color_markers: bool = True,
     ):
@@ -140,7 +140,7 @@ class DetectionManager:
             time.sleep(self._interval)
 
     def _run_yolo(self, frame: np.ndarray) -> list[Detection]:
-        results = self._model(frame, verbose=False, conf=self._confidence)
+        results = self._model(frame, verbose=False, conf=self._confidence, imgsz=640)
         dets = []
         for r in results:
             for box in r.boxes:
