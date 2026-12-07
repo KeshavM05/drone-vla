@@ -1,0 +1,921 @@
+<!DOCTYPE html><html lang="en" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#0f1117">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <title>AegisSwarm — Natural Language Drone Swarm Command Center</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'accent': '#F59E0B',
+        'on-accent': '#111318',
+        'success': '#22C55E',
+        'on-success': '#052E16',
+        'success-container': '#112E1E',
+        'on-success-container': '#86EFAC',
+        'warning': '#F59E0B',
+        'on-warning': '#111318',
+        'warning-container': '#3B2806',
+        'on-warning-container': '#FCD34D',
+        'light-primary': '#1D4ED8',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#2563EB',
+        'light-on-primary-container': '#FFFFFF',
+        'light-secondary': '#B45309',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#F59E0B',
+        'light-on-secondary-container': '#111318',
+        'light-tertiary': '#9A3412',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#EA580C',
+        'light-on-tertiary-container': '#212121',
+        'light-error': '#DC2626',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FEE2E2',
+        'light-on-error-container': '#991B1B',
+        'light-background': '#F8F9FB',
+        'light-on-background': '#191C1E',
+        'light-surface': '#F8F9FB',
+        'light-surface-dim': '#D8DADC',
+        'light-surface-bright': '#FFFFFF',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F2F4F6',
+        'light-surface-container': '#ECEEF0',
+        'light-surface-container-high': '#E6E8EA',
+        'light-surface-container-highest': '#E0E3E5',
+        'light-on-surface': '#191C1E',
+        'light-surface-variant': '#E0E1F4',
+        'light-on-surface-variant': '#434655',
+        'light-outline': '#747686',
+        'light-outline-variant': '#C4C5D7',
+        'light-inverse-surface': '#191C1E',
+        'light-inverse-on-surface': '#EFF1F3',
+        'light-inverse-primary': '#60A5FA',
+        'dark-primary': '#3B82F6',
+        'dark-on-primary': '#090C12',
+        'dark-primary-container': '#2563EB',
+        'dark-on-primary-container': '#FFFFFF',
+        'dark-secondary': '#F59E0B',
+        'dark-on-secondary': '#111318',
+        'dark-secondary-container': '#D97706',
+        'dark-on-secondary-container': '#2A2A2A',
+        'dark-tertiary': '#60A5FA',
+        'dark-on-tertiary': '#090C12',
+        'dark-tertiary-container': '#1E3A8A',
+        'dark-on-tertiary-container': '#DBEAFE',
+        'dark-error': '#EF4444',
+        'dark-on-error': '#111318',
+        'dark-error-container': '#3B1214',
+        'dark-on-error-container': '#FCA5A5',
+        'dark-background': '#0F1117',
+        'dark-on-background': '#F1F5F9',
+        'dark-surface': '#0F1117',
+        'dark-surface-dim': '#0B0D12',
+        'dark-surface-bright': '#232736',
+        'dark-surface-container-lowest': '#0B0D12',
+        'dark-surface-container-low': '#141720',
+        'dark-surface-container': '#1A1D27',
+        'dark-surface-container-high': '#232736',
+        'dark-surface-container-highest': '#2D3245',
+        'dark-on-surface': '#F1F5F9',
+        'dark-surface-variant': '#1E293B',
+        'dark-on-surface-variant': '#94A3B8',
+        'dark-outline': '#64748B',
+        'dark-outline-variant': '#2A2F3E',
+        'dark-inverse-surface': '#F1F5F9',
+        'dark-inverse-on-surface': '#0F1117',
+        'dark-inverse-primary': '#1D4ED8',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '6px',
+        'md': '8px',
+        'lg': '12px',
+        'xl': '16px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Syne"', 'sans-serif'],
+        'headline': ['"Syne"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'mono': ['"Fira Code"', 'monospace'],
+      },
+      fontSize: {
+        'display-md': ['36px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-md-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['18px', { lineHeight: '24px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'title-md': ['15px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-sm': ['13px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '21px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '17px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['13px', { lineHeight: '18px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.4px', fontWeight: '600' }],
+        'mono-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+        'mono-sm': ['11px', { lineHeight: '15px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '100ms',
+        'surface-enter': '200ms',
+        'surface-exit': '140ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&amp;family=Inter:wght@400;500;600;700&amp;family=Syne:wght@600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+    @media (min-width: 1024px) {
+      #workspace-grid {
+        grid-template-columns: var(--left-col, 300px) 10px minmax(0, 1fr) 10px var(--right-col, 380px);
+      }
+    }
+  </style>
+</head>
+<body class="bg-dark-surface text-dark-on-surface font-body antialiased selection:bg-dark-primary selection:text-dark-on-primary">
+  <div class="min-h-[1024px] flex flex-col bg-dark-surface" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Top Command Bar -->
+    <header class="bg-dark-surface-container border-b border-dark-outline-variant px-gutter-md sm:px-gutter-lg lg:px-gutter-xl py-gutter-md">
+      <div class="w-full mx-auto flex flex-wrap items-center justify-between gap-gutter-md lg:gap-gutter-lg">
+      <div class="flex items-center gap-gutter-md">
+        <div class="w-9 h-9 rounded bg-dark-primary text-dark-on-primary flex items-center justify-center shrink-0">
+          <span class="material-symbols-outlined text-headline-md" aria-hidden="true">flight_takeoff</span>
+        </div>
+        <div class="flex flex-col">
+          <div class="flex flex-wrap items-center gap-gutter-sm">
+            <h1 data-component-id="typography-display" data-component-type="typography" data-component-variant="display" data-design-text-token="headline-md" class="font-headline text-headline-md text-dark-on-surface">
+              AegisSwarm
+            </h1>
+            <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-dark-on-surface-variant bg-dark-surface-container-high px-gutter-sm py-gutter-xs rounded-sm tabular-nums">
+              SAR-2026-04 · ALPINE RIDGE
+            </span>
+          </div>
+          <p data-design-text-token="body-sm" class="font-body text-body-sm text-dark-on-surface-variant">
+            Natural Language Swarm Command &amp; Control · 3 Autonomous Units
+          </p>
+        </div>
+      </div>
+
+      <!-- Swarm State Stepper: initializing -> armed -> in_flight -> landing -> landed -->
+      <nav aria-label="Swarm lifecycle state" class="flex items-center gap-gutter-xs bg-dark-surface-container-low border border-dark-outline-variant rounded-md px-gutter-sm py-gutter-xs overflow-x-auto max-w-full">
+        <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-success px-gutter-sm py-gutter-xs rounded-sm flex items-center gap-gutter-xs shrink-0">
+          <span class="material-symbols-outlined text-body-sm" aria-hidden="true">check_circle</span>
+          <span>initializing</span>
+        </span>
+        <span class="material-symbols-outlined text-body-sm text-dark-on-surface-variant shrink-0" aria-hidden="true">chevron_right</span>
+        <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-success px-gutter-sm py-gutter-xs rounded-sm flex items-center gap-gutter-xs shrink-0">
+          <span class="material-symbols-outlined text-body-sm" aria-hidden="true">check_circle</span>
+          <span>armed</span>
+        </span>
+        <span class="material-symbols-outlined text-body-sm text-dark-on-surface-variant shrink-0" aria-hidden="true">chevron_right</span>
+        <span id="swarm-state-active" data-design-text-token="mono-sm" class="font-mono text-mono-sm bg-dark-primary text-dark-on-primary px-gutter-sm py-gutter-xs rounded-sm flex items-center gap-gutter-xs shrink-0">
+          <span class="material-symbols-outlined text-body-sm" aria-hidden="true">radar</span>
+          <span>in_flight</span>
+        </span>
+        <span class="material-symbols-outlined text-body-sm text-dark-on-surface-variant shrink-0" aria-hidden="true">chevron_right</span>
+        <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-dark-on-surface-variant px-gutter-sm py-gutter-xs rounded-sm shrink-0">
+          landing
+        </span>
+        <span class="material-symbols-outlined text-body-sm text-dark-on-surface-variant shrink-0" aria-hidden="true">chevron_right</span>
+        <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-dark-on-surface-variant px-gutter-sm py-gutter-xs rounded-sm shrink-0">
+          landed
+        </span>
+      </nav>
+
+      <!-- Live Links & Emergency RTH -->
+      <div class="flex flex-wrap items-center gap-gutter-sm sm:gap-gutter-md">
+        <div class="flex items-center gap-gutter-sm bg-dark-surface-container-low border border-dark-outline-variant rounded px-gutter-md py-gutter-xs">
+          <span data-component-id="badge-dot" data-component-type="badge" data-component-variant="dot" role="status" aria-label="WebSocket connected" class="inline-block w-2 h-2 rounded-full bg-success"></span>
+          <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-dark-on-surface tabular-nums">WS LIVE · 38ms</span>
+        </div>
+
+        <span data-component-id="badge-warning" data-component-type="badge" data-component-variant="warning" role="status" class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-sm bg-warning-container text-on-warning-container">
+          <span class="w-1.5 h-1.5 rounded-full bg-accent" aria-hidden="true"></span>
+          <span data-design-text-token="label-sm" class="font-label text-label-sm tabular-nums">Prox D1–D2: 14.2m</span>
+        </span>
+
+        <button id="btn-rth-all" data-component-id="button-destructive" data-component-type="button" data-component-variant="destructive" type="button" class="inline-flex items-center justify-center gap-gutter-xs px-gutter-md py-gutter-sm rounded bg-dark-error text-dark-on-error hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-dark-error transition-colors duration-state-change ease-state-change">
+          <span class="material-symbols-outlined text-title-sm" aria-hidden="true">home</span>
+          <span data-design-text-token="label-lg" class="font-label text-label-lg">Return to Home</span>
+        </button>
+      </div>
+      </div>
+    </header>
+
+    <!-- Main 3-Column Operator Workspace (Fixed/Resizable Side Rails + Fluid Center) -->
+    <main id="workspace-grid" class="w-full flex-1 grid grid-cols-1 gap-gutter-md lg:gap-0 p-gutter-md sm:p-gutter-lg lg:px-gutter-xl lg:py-gutter-lg items-stretch">
+
+      <!-- LEFT RAIL: Operator Focus Rail (Drone Fleet + Proximity) -->
+      <aside aria-label="Swarm fleet telemetry" class="flex flex-col gap-gutter-md h-full min-w-0">
+        <div class="flex items-center justify-between px-gutter-xs">
+          <h2 data-design-text-token="title-sm" class="font-title text-title-sm text-dark-on-surface-variant">Swarm Units (3)</h2>
+          <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-dark-primary tabular-nums">3/3 ARMED</span>
+        </div>
+
+        <!-- Drone 1 Card (Selected by default) -->
+        <div role="button" tabindex="0" data-drone-select="drone-1" data-component-id="card-interactive-2" data-component-type="card" data-component-variant="interactive" class="drone-card rounded-md bg-dark-surface-container border-2 border-dark-primary p-gutter-md flex flex-col gap-gutter-sm cursor-pointer transition-colors duration-state-change ease-state-change">
+          <header class="flex items-center justify-between gap-gutter-sm">
+            <div class="flex items-center gap-gutter-sm">
+              <span class="w-2.5 h-2.5 rounded-full bg-dark-primary"></span>
+              <h3 data-design-text-token="title-md" class="font-title text-title-md text-dark-on-surface">Drone 1 · Alpha</h3>
+            </div>
+            <span data-component-id="badge-success" data-component-type="badge" data-component-variant="success" role="status" class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-sm bg-success-container text-on-success-container">
+              <span class="w-1.5 h-1.5 rounded-full bg-success" aria-hidden="true"></span>
+              <span data-design-text-token="label-sm" class="font-label text-label-sm">In Flight</span>
+            </span>
+          </header>
+
+          <div class="flex items-center justify-between text-dark-on-surface-variant">
+            <span data-design-text-token="body-sm" class="font-body text-body-sm">Village 50m Sweep</span>
+            <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-dark-primary tabular-nums">WP 4/8</span>
+          </div>
+
+          <!-- Waypoint progress bar -->
+          <div class="w-full h-1.5 rounded-full bg-dark-surface-container-high overflow-hidden">
+            <div class="h-full w-1/2 bg-dark-primary rounded-full"></div>
+          </div>
+
+          <div class="grid grid-cols-3 gap-gutter-xs pt-gutter-xs border-t border-dark-outline-variant">
+            <div class="flex flex-col">
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-dark-on-surface-variant">ALT</span>
+              <span data-design-text-token="mono-md" class="font-mono text-mono-md text-dark-on-surface tabular-nums">42.8m</span>
+            </div>
+            <div class="flex flex-col">
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-dark-on-surface-variant">SPD</span>
+              <span data-design-text-token="mono-md" class="font-mono text-mono-md text-dark-on-surface tabular-nums">11.4 m/s</span>
+            </div>
+            <div class="flex flex-col">
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-dark-on-surface-variant">HDG</span>
+              <span data-design-text-token="mono-md" class="font-mono text-mono-md text-dark-on-surface tabular-nums">048°</span>
+            </div>
+          </div>
+
+          <div class="flex items-center justify-between pt-gutter-xs text-dark-on-surface-variant">
+            <span data-design-text-token="mono-sm" class="font-mono text-mono-sm tabular-nums">37.7749° N, 122.4194° W</span>
+            <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-success tabular-nums">BAT 84%</span>
+          </div>
+        </div>
+
+        <!-- Drone 2 Card -->
+        <div role="button" tabindex="0" data-drone-select="drone-2" data-component-id="card-interactive-2" data-component-type="card" data-component-variant="interactive" class="drone-card rounded-md bg-dark-surface-container border border-dark-outline-variant hover:border-dark-primary p-gutter-md flex flex-col gap-gutter-sm cursor-pointer transition-colors duration-state-change ease-state-change">
+          <header class="flex items-center justify-between gap-gutter-sm">
+            <div class="flex items-center gap-gutter-sm">
+              <span class="w-2.5 h-2.5 rounded-full bg-accent"></span>
+              <h3 data-design-text-token="title-md" class="font-title text-title-md text-dark-on-surface">Drone 2 · Bravo</h3>
+            </div>
+            <span data-component-id="badge-warning" data-component-type="badge" data-component-variant="warning" role="status" class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-sm bg-warning-container text-on-warning-container">
+              <span class="w-1.5 h-1.5 rounded-full bg-accent" aria-hidden="true"></span>
+              <span data-design-text-token="label-sm" class="font-label text-label-sm">Assist D1</span>
+            </span>
+          </header>
+
+          <div class="flex items-center justify-between text-dark-on-surface-variant">
+            <span data-design-text-token="body-sm" class="font-body text-body-sm">Riverbed SAR Inspect</span>
+            <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-dark-secondary tabular-nums">WP 6/8</span>
+          </div>
+
+          <div class="w-full h-1.5 rounded-full bg-dark-surface-container-high overflow-hidden">
+            <div class="h-full w-3/4 bg-accent rounded-full"></div>
+          </div>
+
+          <div class="grid grid-cols-3 gap-gutter-xs pt-gutter-xs border-t border-dark-outline-variant">
+            <div class="flex flex-col">
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-dark-on-surface-variant">ALT</span>
+              <span data-design-text-token="mono-md" class="font-mono text-mono-md text-dark-on-surface tabular-nums">35.2m</span>
+            </div>
+            <div class="flex flex-col">
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-dark-on-surface-variant">SPD</span>
+              <span data-design-text-token="mono-md" class="font-mono text-mono-md text-dark-on-surface tabular-nums">8.6 m/s</span>
+            </div>
+            <div class="flex flex-col">
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-dark-on-surface-variant">HDG</span>
+              <span data-design-text-token="mono-md" class="font-mono text-mono-md text-dark-on-surface tabular-nums">112°</span>
+            </div>
+          </div>
+
+          <div class="flex items-center justify-between pt-gutter-xs text-dark-on-surface-variant">
+            <span data-design-text-token="mono-sm" class="font-mono text-mono-sm tabular-nums">37.7761° N, 122.4178° W</span>
+            <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-success tabular-nums">BAT 79%</span>
+          </div>
+        </div>
+
+        <!-- Drone 3 Card -->
+        <div role="button" tabindex="0" data-drone-select="drone-3" data-component-id="card-interactive-2" data-component-type="card" data-component-variant="interactive" class="drone-card rounded-md bg-dark-surface-container border border-dark-outline-variant hover:border-dark-primary p-gutter-md flex flex-col gap-gutter-sm cursor-pointer transition-colors duration-state-change ease-state-change">
+          <header class="flex items-center justify-between gap-gutter-sm">
+            <div class="flex items-center gap-gutter-sm">
+              <span class="w-2.5 h-2.5 rounded-full bg-success"></span>
+              <h3 data-design-text-token="title-md" class="font-title text-title-md text-dark-on-surface">Drone 3 · Charlie</h3>
+            </div>
+            <span data-component-id="badge-status" data-component-type="badge" data-component-variant="status" role="status" class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-sm bg-dark-surface-container-high text-dark-on-surface-variant">
+              <span class="w-1.5 h-1.5 rounded-full bg-success" aria-hidden="true"></span>
+              <span data-design-text-token="label-sm" class="font-label text-label-sm">Overwatch</span>
+            </span>
+          </header>
+
+          <div class="flex items-center justify-between text-dark-on-surface-variant">
+            <span data-design-text-token="body-sm" class="font-body text-body-sm">Ridge Trail Relay</span>
+            <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-dark-on-surface-variant tabular-nums">WP 3/6</span>
+          </div>
+
+          <div class="w-full h-1.5 rounded-full bg-dark-surface-container-high overflow-hidden">
+            <div class="h-full w-1/2 bg-success rounded-full"></div>
+          </div>
+
+          <div class="grid grid-cols-3 gap-gutter-xs pt-gutter-xs border-t border-dark-outline-variant">
+            <div class="flex flex-col">
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-dark-on-surface-variant">ALT</span>
+              <span data-design-text-token="mono-md" class="font-mono text-mono-md text-dark-on-surface tabular-nums">50.0m</span>
+            </div>
+            <div class="flex flex-col">
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-dark-on-surface-variant">SPD</span>
+              <span data-design-text-token="mono-md" class="font-mono text-mono-md text-dark-on-surface tabular-nums">0.4 m/s</span>
+            </div>
+            <div class="flex flex-col">
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-dark-on-surface-variant">HDG</span>
+              <span data-design-text-token="mono-md" class="font-mono text-mono-md text-dark-on-surface tabular-nums">275°</span>
+            </div>
+          </div>
+
+          <div class="flex items-center justify-between pt-gutter-xs text-dark-on-surface-variant">
+            <span data-design-text-token="mono-sm" class="font-mono text-mono-sm tabular-nums">37.7738° N, 122.4210° W</span>
+            <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-success tabular-nums">BAT 91%</span>
+          </div>
+        </div>
+
+        <!-- Collision Avoidance Matrix -->
+        <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="flex-1 rounded-md bg-dark-surface-container border border-dark-outline-variant p-gutter-md flex flex-col justify-between gap-gutter-sm">
+          <header class="flex items-center justify-between gap-gutter-sm">
+            <h3 data-design-text-token="title-sm" class="font-title text-title-sm text-dark-on-surface">Collision Avoidance</h3>
+            <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-success">AUTO-SEP ON</span>
+          </header>
+          <div class="flex flex-col gap-gutter-xs">
+            <div class="flex items-center justify-between px-gutter-sm py-gutter-xs rounded-sm bg-warning-container text-on-warning-container">
+              <span data-design-text-token="mono-sm" class="font-mono text-mono-sm">D1 ↔ D2</span>
+              <span data-design-text-token="mono-sm" class="font-mono text-mono-sm tabular-nums">14.2m · CAUTION</span>
+            </div>
+            <div class="flex items-center justify-between px-gutter-sm py-gutter-xs rounded-sm bg-dark-surface-container-low text-dark-on-surface-variant">
+              <span data-design-text-token="mono-sm" class="font-mono text-mono-sm">D1 ↔ D3</span>
+              <span data-design-text-token="mono-sm" class="font-mono text-mono-sm tabular-nums">68.5m · CLEAR</span>
+            </div>
+            <div class="flex items-center justify-between px-gutter-sm py-gutter-xs rounded-sm bg-dark-surface-container-low text-dark-on-surface-variant">
+              <span data-design-text-token="mono-sm" class="font-mono text-mono-sm">D2 ↔ D3</span>
+              <span data-design-text-token="mono-sm" class="font-mono text-mono-sm tabular-nums">74.1m · CLEAR</span>
+            </div>
+          </div>
+          <div class="pt-gutter-xs border-t border-dark-outline-variant flex items-center justify-between text-dark-on-surface-variant">
+            <span data-design-text-token="mono-sm" class="font-mono text-mono-sm tabular-nums">MIN SEP 12.0m</span>
+            <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-dark-primary">RPO VECTOR ACTIVE</span>
+          </div>
+        </article>
+      </aside>
+
+      <!-- Drag Resizer: Left <-> Center -->
+      <div id="resizer-left" role="separator" aria-orientation="vertical" aria-label="Resize left telemetry panel" tabindex="0" class="hidden lg:flex items-center justify-center cursor-col-resize group select-none">
+        <div class="w-0.5 h-16 rounded-full bg-dark-outline-variant group-hover:bg-dark-primary transition-colors duration-state-change"></div>
+      </div>
+
+      <!-- CENTER COLUMN: Large Tactical Mission Map + Natural Language Conversation Dock -->
+      <section aria-label="Tactical map and natural language command dock" class="flex flex-col gap-gutter-md h-full min-w-0">
+
+        <!-- Tactical Map Viewport -->
+        <div class="rounded-md bg-dark-surface-container text-dark-on-surface border border-dark-outline-variant overflow-hidden flex flex-col">
+          <div class="px-gutter-md py-gutter-sm border-b border-dark-outline-variant flex items-center justify-between gap-gutter-sm">
+            <div class="flex items-center gap-gutter-sm">
+              <span class="material-symbols-outlined text-title-md text-dark-primary" aria-hidden="true">map</span>
+              <h2 data-design-text-token="title-sm" class="font-title text-title-sm text-dark-on-surface">Tactical SAR Mission Map</h2>
+            </div>
+            <div class="flex items-center gap-gutter-sm">
+              <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-dark-on-surface-variant bg-dark-surface-container px-gutter-sm py-gutter-xs rounded-sm">
+                SECTOR: VILLAGE 50m RADIUS
+              </span>
+              <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-dark-on-surface-variant tabular-nums">
+                SCALE 1:2500
+              </span>
+            </div>
+          </div>
+
+          <!-- Vector Topographic & Swarm Flight Path SVG -->
+          <div class="relative w-full aspect-[16/11] bg-dark-surface-container-lowest">
+            <svg viewBox="0 0 800 550" class="w-full h-full block" role="img" aria-label="Tactical map showing three autonomous drones, search polygons, waypoint paths, and collision avoidance rings">
+              <!-- Subtle Tactical Grid -->
+              <defs>
+                <pattern id="tac-grid" width="40" height="40" patternUnits="userSpaceOnUse">
+                  <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#1C202B" stroke-width="1"></path>
+                </pattern>
+              </defs>
+              <rect width="800" height="550" fill="url(#tac-grid)"></rect>
+
+              <!-- Topographic Contour Lines & Dry Riverbed -->
+              <path d="M 0 420 Q 180 370 360 410 T 800 340" fill="none" stroke="#232736" stroke-width="2"></path>
+              <path d="M 0 180 Q 220 120 440 170 T 800 110" fill="none" stroke="#232736" stroke-width="1.5"></path>
+              <path d="M 90 550 Q 240 430 430 330 T 760 80" fill="none" stroke="#2D3245" stroke-width="6" stroke-dasharray="12 6" opacity="0.55"></path>
+
+              <!-- Village Search Polygon (50m Radius expanded sector) -->
+              <polygon points="150,150 380,130 410,310 170,330" fill="#3B82F6" fill-opacity="0.14" stroke="#3B82F6" stroke-width="2" stroke-dasharray="6 4"></polygon>
+              <text x="165" y="172" fill="#93C5FD" font-family="Fira Code, monospace" font-size="12" font-weight="600">SECTOR ALPHA · VILLAGE (50m)</text>
+
+              <!-- Riverbed Search Polygon (Drone 2 Assist) -->
+              <polygon points="430,220 660,190 690,370 460,390" fill="#F59E0B" fill-opacity="0.12" stroke="#F59E0B" stroke-width="2" stroke-dasharray="6 4"></polygon>
+              <text x="445" y="242" fill="#FCD34D" font-family="Fira Code, monospace" font-size="12" font-weight="600">SECTOR BRAVO · RIVERBED</text>
+
+              <!-- Drone 1 Lawnmower Waypoint Path -->
+              <polyline points="180,290 180,190 240,190 240,290 300,290 300,190 360,190" fill="none" stroke="#3B82F6" stroke-width="2" stroke-dasharray="5 4"></polyline>
+              <circle cx="180" cy="290" r="4" fill="#3B82F6"></circle>
+              <circle cx="240" cy="190" r="4" fill="#3B82F6"></circle>
+              <circle cx="300" cy="290" r="4" fill="#3B82F6"></circle>
+              <circle cx="360" cy="190" r="5" fill="#F1F5F9" stroke="#3B82F6" stroke-width="2"></circle>
+
+              <!-- Drone 2 Path -->
+              <polyline points="480,350 530,270 610,260 640,320" fill="none" stroke="#F59E0B" stroke-width="2" stroke-dasharray="5 4"></polyline>
+              <circle cx="480" cy="350" r="4" fill="#F59E0B"></circle>
+              <circle cx="530" cy="270" r="4" fill="#F59E0B"></circle>
+              <circle cx="640" cy="320" r="5" fill="#F1F5F9" stroke="#F59E0B" stroke-width="2"></circle>
+
+              <!-- Proximity Warning Vector D1 <-> D2 -->
+              <line x1="300" y1="230" x2="510" y2="275" stroke="#F59E0B" stroke-width="1.5" stroke-dasharray="3 3"></line>
+              <rect x="358" y="256" width="84" height="20" rx="4" fill="#3B2806" stroke="#F59E0B" stroke-width="1"></rect>
+              <text x="366" y="270" fill="#FCD34D" font-family="Fira Code, monospace" font-size="11" font-weight="600">14.2m PROX</text>
+
+              <!-- Drone 1 Marker + Avoidance Ring -->
+              <circle cx="300" cy="230" r="34" fill="none" stroke="#3B82F6" stroke-width="1" opacity="0.5"></circle>
+              <polygon points="300,214 311,240 300,234 289,240" fill="#3B82F6" stroke="#F1F5F9" stroke-width="1.5"></polygon>
+              <rect x="266" y="246" width="68" height="18" rx="4" fill="#1E3A8A"></rect>
+              <text x="274" y="259" fill="#DBEAFE" font-family="Fira Code, monospace" font-size="11" font-weight="600">D1 42.8m</text>
+
+              <!-- Drone 2 Marker + Avoidance Ring -->
+              <circle cx="510" cy="275" r="34" fill="none" stroke="#F59E0B" stroke-width="1" opacity="0.5"></circle>
+              <polygon points="510,259 521,285 510,279 499,285" fill="#F59E0B" stroke="#F1F5F9" stroke-width="1.5"></polygon>
+              <rect x="476" y="291" width="68" height="18" rx="4" fill="#3B2806"></rect>
+              <text x="484" y="304" fill="#FCD34D" font-family="Fira Code, monospace" font-size="11" font-weight="600">D2 35.2m</text>
+
+              <!-- Drone 3 Marker (Ridge Overwatch) -->
+              <circle cx="645" cy="118" r="28" fill="none" stroke="#22C55E" stroke-width="1" opacity="0.5"></circle>
+              <polygon points="645,103 655,127 645,121 635,127" fill="#22C55E" stroke="#F1F5F9" stroke-width="1.5"></polygon>
+              <rect x="611" y="133" width="68" height="18" rx="4" fill="#112E1E"></rect>
+              <text x="619" y="146" fill="#86EFAC" font-family="Fira Code, monospace" font-size="11" font-weight="600">D3 50.0m</text>
+
+              <!-- Detected SAR Targets on Map -->
+              <circle cx="548" cy="252" r="7" fill="#EF4444" stroke="#F1F5F9" stroke-width="2"></circle>
+              <text x="560" y="256" fill="#FCA5A5" font-family="Fira Code, monospace" font-size="11" font-weight="600">SAR MARKER + 2 PERSONS</text>
+            </svg>
+          </div>
+        </div>
+
+        <!-- Natural Language Command & Conversation Memory Thread -->
+        <article data-component-id="card-action" data-component-type="card" data-component-variant="action" class="flex-1 rounded-md bg-dark-surface-container border border-dark-outline-variant p-gutter-lg flex flex-col justify-between gap-gutter-md">
+          <header class="flex items-center justify-between gap-gutter-sm">
+            <div class="flex items-center gap-gutter-sm">
+              <span class="material-symbols-outlined text-title-md text-dark-primary" aria-hidden="true">forum</span>
+              <h2 data-design-text-token="title-md" class="font-title text-title-md text-dark-on-surface">Natural Language Swarm Console</h2>
+            </div>
+            <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-dark-on-tertiary-container bg-dark-tertiary-container px-gutter-sm py-gutter-xs rounded-sm">
+              MEMORY: 5 TURNS
+            </span>
+          </header>
+
+          <!-- Conversation Memory Thread -->
+          <div id="nl-thread" class="flex-1 flex flex-col justify-start gap-gutter-sm bg-dark-surface-container-low border border-dark-outline-variant rounded p-gutter-md overflow-y-auto">
+            <div class="flex items-start justify-between gap-gutter-md">
+              <div class="flex flex-col gap-gutter-xs">
+                <span data-design-text-token="body-sm" class="font-body text-body-sm text-dark-on-surface">
+                  <strong>Operator:</strong> “Arm all three drones and launch to 40m overwatch”
+                </span>
+                <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-dark-primary">
+                  NLP → arm_and_takeoff(units=[D1, D2, D3], alt_m=40)
+                </span>
+              </div>
+              <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-dark-on-surface-variant tabular-nums shrink-0">12:34:50</span>
+            </div>
+
+            <div class="flex items-start justify-between gap-gutter-md pt-gutter-xs border-t border-dark-outline-variant">
+              <div class="flex flex-col gap-gutter-xs">
+                <span data-design-text-token="body-sm" class="font-body text-body-sm text-dark-on-surface">
+                  <strong>Operator:</strong> “Search the village”
+                </span>
+                <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-dark-primary">
+                  NLP → search_pattern(zone=&#34;village&#34;, drone=D1, pattern=&#34;lawnmower&#34;)
+                </span>
+              </div>
+              <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-dark-on-surface-variant tabular-nums shrink-0">12:36:14</span>
+            </div>
+
+            <div class="flex items-start justify-between gap-gutter-md pt-gutter-xs border-t border-dark-outline-variant">
+              <div class="flex flex-col gap-gutter-xs">
+                <span data-design-text-token="body-sm" class="font-body text-body-sm text-dark-on-surface">
+                  <strong>Operator:</strong> “Make it 50m radius”
+                </span>
+                <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-dark-primary">
+                  NLP → update_radius(context=&#34;village&#34;, radius_m=50)
+                </span>
+              </div>
+              <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-dark-on-surface-variant tabular-nums shrink-0">12:37:02</span>
+            </div>
+
+            <div class="flex items-start justify-between gap-gutter-md pt-gutter-xs border-t border-dark-outline-variant">
+              <div class="flex flex-col gap-gutter-xs">
+                <span data-design-text-token="body-sm" class="font-body text-body-sm text-dark-on-surface">
+                  <strong>Operator:</strong> “Send drone 2 to help”
+                </span>
+                <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-dark-secondary">
+                  NLP → assign_assist(drone=D2, target_zone=&#34;village_50m&#34;)
+                </span>
+              </div>
+              <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-dark-on-surface-variant tabular-nums shrink-0">12:38:19</span>
+            </div>
+
+            <div class="flex items-start justify-between gap-gutter-md pt-gutter-xs border-t border-dark-outline-variant">
+              <div class="flex flex-col gap-gutter-xs">
+                <span data-design-text-token="body-sm" class="font-body text-body-sm text-dark-on-surface">
+                  <strong>Operator:</strong> “Drone 2 what do you see?”
+                </span>
+                <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-success">
+                  VISION → 2 hikers + orange SAR marker beside eastern riverbed bank
+                </span>
+              </div>
+              <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-dark-on-surface-variant tabular-nums shrink-0">12:38:35</span>
+            </div>
+          </div>
+
+          <!-- Quick Demo Command Chips -->
+          <div class="flex flex-wrap items-center gap-gutter-xs">
+            <button type="button" data-quick-cmd="What do you see?" class="px-gutter-sm py-gutter-xs rounded-sm bg-dark-surface-container-high hover:bg-dark-surface-container-high border border-dark-outline-variant text-dark-on-surface">
+              <span data-design-text-token="label-sm" class="font-label text-label-sm">“What do you see?”</span>
+            </button>
+            <button type="button" data-quick-cmd="Drone 2 inspect that location" class="px-gutter-sm py-gutter-xs rounded-sm bg-dark-surface-container-high hover:bg-dark-surface-container-high border border-dark-outline-variant text-dark-on-surface">
+              <span data-design-text-token="label-sm" class="font-label text-label-sm">“Drone 2 inspect that location”</span>
+            </button>
+            <button type="button" data-quick-cmd="Drone 1 land" class="px-gutter-sm py-gutter-xs rounded-sm bg-dark-surface-container-high hover:bg-dark-surface-container-high border border-dark-outline-variant text-dark-on-surface">
+              <span data-design-text-token="label-sm" class="font-label text-label-sm">“Drone 1 land”</span>
+            </button>
+          </div>
+
+          <!-- Voice + Text Input Bar -->
+          <form id="nl-command-form" class="flex items-center gap-gutter-sm pt-gutter-xs">
+            <button id="btn-mic-toggle" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Toggle voice command microphone" class="inline-flex items-center justify-center w-10 h-10 shrink-0 rounded bg-dark-surface-container-low text-dark-primary border border-dark-outline-variant hover:bg-dark-surface-container-high focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-dark-primary transition-colors duration-state-change ease-state-change">
+              <span class="material-symbols-outlined text-title-md" aria-hidden="true">mic</span>
+            </button>
+
+            <label data-component-id="input-field-icon" data-component-type="input-field" data-component-variant="with-icon" class="flex-1 min-w-0 relative flex items-center">
+              <span aria-hidden="true" class="material-symbols-outlined absolute left-gutter-md text-dark-primary text-title-md">terminal</span>
+              <input id="nl-command-input" type="text" aria-label="Natural language swarm command" placeholder="Speak or type a command (e.g. &#39;Have Drone 3 orbit at 40m&#39;)..." class="w-full rounded bg-dark-surface-container border border-dark-outline-variant pl-10 pr-gutter-md py-gutter-sm text-body-md text-dark-on-surface placeholder:text-dark-on-surface-variant focus:border-dark-primary focus:ring-1 focus:ring-dark-primary">
+            </label>
+
+            <button data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="submit" class="inline-flex items-center justify-center gap-gutter-xs h-10 px-gutter-lg shrink-0 rounded bg-dark-primary text-dark-on-primary hover:bg-dark-primary-container focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-dark-primary transition-colors duration-state-change ease-state-change">
+              <span data-design-text-token="label-lg" class="font-label text-label-lg">Send</span>
+            </button>
+          </form>
+        </article>
+      </section>
+
+      <!-- Drag Resizer: Center <-> Right -->
+      <div id="resizer-right" role="separator" aria-orientation="vertical" aria-label="Resize right vision panel" tabindex="0" class="hidden lg:flex items-center justify-center cursor-col-resize group select-none">
+        <div class="w-0.5 h-16 rounded-full bg-dark-outline-variant group-hover:bg-dark-primary transition-colors duration-state-change"></div>
+      </div>
+
+      <!-- RIGHT RAIL: Multi-Feed YOLO Camera Wall + Claude Vision + Collapsible System Logs -->
+      <aside aria-label="Camera feeds, Vision analysis, and system logs" class="flex flex-col gap-gutter-md h-full min-w-0">
+
+        <!-- Camera Wall Header -->
+        <div class="flex items-center justify-between px-gutter-xs">
+          <h2 data-design-text-token="title-sm" class="font-title text-title-sm text-dark-on-surface-variant">Live MJPEG + YOLO Feeds</h2>
+          <button id="btn-toggle-yolo" type="button" class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-sm bg-dark-primary text-dark-on-primary">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm">YOLO Boxes: ON</span>
+          </button>
+        </div>
+
+        <!-- 2-Row Camera Feed Wall (Spotlight + Secondary Pair) -->
+        <div class="grid grid-cols-2 gap-gutter-sm">
+          <!-- Primary Spotlight Camera (Drone 2 with active SAR detection) -->
+          <article class="col-span-2 rounded-md bg-dark-surface-container text-dark-on-surface border border-dark-outline-variant overflow-hidden flex flex-col">
+            <div class="relative aspect-video bg-dark-surface-container-lowest">
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrDSdEg8rI5duEEXnwb_XvA2SQA2D1y819sXRjo4x_aJorKuMQEoe-sUmDvKuUQJ1d1y1WZiDMv9y0NVYnYlGNrmIVq2ceGu3OR94qv7J-aBeTp9sIthjjD1gewil0nL9_rFrkx7dsnM9LNKJESChp4AC-w0JTVoNE-q_gYjMnDjherDninMlWGAqN75P9h8jyRn3DV86OX5kLhjivUOwNJBDyJTn4XDfsHT23COGG1NwNjaXjfAeh0irbqJcRB_qypw" data-stream="/camera/drone-2" alt="Drone 2 live aerial camera feed over dry riverbed" class="w-full h-full object-cover">
+
+              <!-- YOLO Bounding Boxes Overlay -->
+              <div class="yolo-overlay absolute inset-0 pointer-events-none">
+                <div class="absolute left-[44%] top-[36%] w-[16%] h-[28%] border-2 border-accent rounded-sm">
+                  <span data-design-text-token="mono-sm" class="font-mono text-mono-sm bg-accent text-on-accent px-gutter-xs rounded-sm absolute -top-5 left-0 whitespace-nowrap">
+                    person 0.94
+                  </span>
+                </div>
+                <div class="absolute left-[63%] top-[48%] w-[12%] h-[16%] border-2 border-success-container rounded-sm">
+                  <span data-design-text-token="mono-sm" class="font-mono text-mono-sm bg-success-container text-on-success-container px-gutter-xs rounded-sm absolute -top-5 left-0 whitespace-nowrap">
+                    sar_marker 0.97
+                  </span>
+                </div>
+              </div>
+
+              <!-- Top Feed HUD Strip -->
+              <div class="absolute top-gutter-sm left-gutter-sm right-gutter-sm flex items-center justify-between gap-gutter-xs">
+                <span data-design-text-token="mono-sm" class="font-mono text-mono-sm bg-dark-surface-container text-dark-on-surface px-gutter-sm py-gutter-xs rounded-sm">
+                  DRONE-02 · /camera/drone-2
+                </span>
+                <button type="button" data-ask-vision="drone-2" class="px-gutter-sm py-gutter-xs rounded-sm bg-dark-primary text-dark-on-primary hover:bg-dark-primary-container transition-colors duration-state-change">
+                  <span data-design-text-token="label-sm" class="font-label text-label-sm">Ask Vision</span>
+                </button>
+              </div>
+            </div>
+          </article>
+
+          <!-- Drone 1 Secondary Feed -->
+          <article class="rounded-md bg-dark-surface-container text-dark-on-surface border border-dark-outline-variant overflow-hidden flex flex-col">
+            <div class="relative aspect-video bg-dark-surface-container-lowest">
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrAnUTBxKb_LUc3A9lobVouiFY77fRVXHDI_l6SIkD_eJev5vxm_vzR1V6QFe4aGIN0RpZWZinmhEGI0GR3A5t-DD0_CK4aCahcqQS15pcWmHyC4Mzkaih9d0KV17MwzOqyzPOwfaa1BhyfV7JyFqZZ5tXGLil0lJpxessByyYUpxVF58QOjabwHnm0U9PPbEsfN7tRZqVf234iOGUuAKCytK_VpechcXslkOyZDJPUxafSVIwsLfnoqRz7oFTuC4Ng" data-stream="/camera/drone-1" alt="Drone 1 live aerial camera feed over mountain village" class="w-full h-full object-cover">
+              <div class="yolo-overlay absolute inset-0 pointer-events-none">
+                <div class="absolute left-[42%] top-[64%] w-[24%] h-[24%] border-2 border-dark-primary rounded-sm">
+                  <span data-design-text-token="mono-sm" class="font-mono text-mono-sm bg-dark-primary text-dark-on-primary px-gutter-xs rounded-sm absolute -top-5 left-0 whitespace-nowrap">
+                    vehicle 0.89
+                  </span>
+                </div>
+              </div>
+              <div class="absolute top-gutter-xs left-gutter-xs right-gutter-xs flex items-center justify-between gap-gutter-xs">
+                <span data-design-text-token="mono-sm" class="font-mono text-mono-sm bg-dark-surface-container text-dark-on-surface px-gutter-xs py-gutter-xs rounded-sm">
+                  D1 · 18 FPS
+                </span>
+                <button type="button" data-ask-vision="drone-1" class="px-gutter-xs py-gutter-xs rounded-sm bg-dark-primary text-dark-on-primary">
+                  <span data-design-text-token="label-sm" class="font-label text-label-sm">Vision</span>
+                </button>
+              </div>
+            </div>
+          </article>
+
+          <!-- Drone 3 Secondary Feed -->
+          <article class="rounded-md bg-dark-surface-container text-dark-on-surface border border-dark-outline-variant overflow-hidden flex flex-col">
+            <div class="relative aspect-video bg-dark-surface-container-lowest">
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrCXdPYqjzavVahY80m7rnhJ-DSJ-JYTw1Pj-TP-tggRXNQeA-lRaPyALd9dgpk9PsRUZxlmVhknjYKiEkDEDQv0j65X8wvvzGC3MXpTqD79Re9jPVJk0vEjkehmLI9keI5WlUROLR1_CoH7i52-Hkj105t5Z9OJpScARP6OtUV_wOnCOVTYAwM0lQrF899e4ynQT9BEO0tbnvadQt-13JX0VY1IGo_jiHYYj5Xr_nutzxstrExicernOXaXG1gw" data-stream="/camera/drone-3" alt="Drone 3 live aerial camera feed over forested ridge" class="w-full h-full object-cover">
+              <div class="yolo-overlay absolute inset-0 pointer-events-none">
+                <div class="absolute left-[50%] top-[52%] w-[20%] h-[22%] border-2 border-dark-primary rounded-sm">
+                  <span data-design-text-token="mono-sm" class="font-mono text-mono-sm bg-dark-primary text-dark-on-primary px-gutter-xs rounded-sm absolute -top-5 left-0 whitespace-nowrap">
+                    vehicle 0.85
+                  </span>
+                </div>
+              </div>
+              <div class="absolute top-gutter-xs left-gutter-xs right-gutter-xs flex items-center justify-between gap-gutter-xs">
+                <span data-design-text-token="mono-sm" class="font-mono text-mono-sm bg-dark-surface-container text-dark-on-surface px-gutter-xs py-gutter-xs rounded-sm">
+                  D3 · 18 FPS
+                </span>
+                <button type="button" data-ask-vision="drone-3" class="px-gutter-xs py-gutter-xs rounded-sm bg-dark-primary text-dark-on-primary">
+                  <span data-design-text-token="label-sm" class="font-label text-label-sm">Vision</span>
+                </button>
+              </div>
+            </div>
+          </article>
+        </div>
+
+        <!-- Claude Vision Scene Analysis Card -->
+        <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="rounded-md bg-dark-surface-container border border-dark-outline-variant p-gutter-md flex flex-col gap-gutter-sm">
+          <header class="flex items-center justify-between gap-gutter-sm">
+            <div class="flex items-center gap-gutter-xs">
+              <span class="material-symbols-outlined text-title-md text-dark-primary" aria-hidden="true">visibility</span>
+              <h3 data-design-text-token="title-md" class="font-title text-title-md text-dark-on-surface">Claude Vision Analysis</h3>
+            </div>
+            <span id="vision-drone-badge" data-design-text-token="mono-sm" class="font-mono text-mono-sm text-dark-secondary bg-warning-container px-gutter-sm py-gutter-xs rounded-sm">
+              DRONE-02 · 1.2s
+            </span>
+          </header>
+          <p id="vision-description" data-design-text-token="body-md" class="font-body text-body-md text-dark-on-surface-variant text-pretty">
+            Dry rocky riverbed bordered by pine forest. Two hikers in high-visibility jackets are standing beside an orange SAR marker tarp near the eastern bank. Clear approach for low-altitude inspection.
+          </p>
+        </article>
+
+        <!-- Collapsible System Logs Drawer -->
+        <article class="flex-1 rounded-md bg-dark-surface-container border border-dark-outline-variant overflow-hidden flex flex-col">
+          <button id="btn-toggle-logs" type="button" aria-expanded="true" class="w-full px-gutter-md py-gutter-sm bg-dark-surface-container-low border-b border-dark-outline-variant flex items-center justify-between gap-gutter-sm">
+            <div class="flex items-center gap-gutter-xs">
+              <span class="material-symbols-outlined text-title-sm text-dark-on-surface-variant" aria-hidden="true">terminal</span>
+              <span data-design-text-token="title-sm" class="font-title text-title-sm text-dark-on-surface">System Logs (NLP · YOLO · Alerts)</span>
+            </div>
+            <span id="logs-chevron" class="material-symbols-outlined text-title-sm text-dark-on-surface-variant" aria-hidden="true">expand_more</span>
+          </button>
+
+          <div id="logs-body" class="flex-1 p-gutter-sm flex flex-col justify-start gap-gutter-xs overflow-y-auto bg-dark-surface-container">
+            <div class="flex items-start gap-gutter-sm px-gutter-xs py-gutter-xs rounded-sm bg-dark-surface-container-low">
+              <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-dark-primary shrink-0">[VISION]</span>
+              <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-dark-on-surface">12:38:35 Scene summary ready for DRONE-02 (1.2s)</span>
+            </div>
+            <div class="flex items-start gap-gutter-sm px-gutter-xs py-gutter-xs rounded-sm bg-success-container">
+              <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-success-container shrink-0">[YOLO]</span>
+              <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-success-container">12:38:31 D2: person (0.94), sar_marker (0.97)</span>
+            </div>
+            <div class="flex items-start gap-gutter-sm px-gutter-xs py-gutter-xs rounded-sm bg-warning-container">
+              <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-warning-container shrink-0">[PROX]</span>
+              <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-warning-container">12:38:24 D1–D2 14.2m; lateral offset +6m</span>
+            </div>
+            <div class="flex items-start gap-gutter-sm px-gutter-xs py-gutter-xs rounded-sm bg-dark-surface-container-low">
+              <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-dark-primary shrink-0">[NLP]</span>
+              <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-dark-on-surface">12:38:19 Dispatched D2 assist → village_50m</span>
+            </div>
+            <div class="flex items-start gap-gutter-sm px-gutter-xs py-gutter-xs rounded-sm bg-dark-surface-container-low">
+              <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-dark-primary shrink-0">[YOLO]</span>
+              <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-dark-on-surface">12:37:44 D1: vehicle (0.89) at gravel road</span>
+            </div>
+            <div class="flex items-start gap-gutter-sm px-gutter-xs py-gutter-xs rounded-sm bg-dark-surface-container-low">
+              <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-dark-primary shrink-0">[NLP]</span>
+              <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-dark-on-surface">12:37:02 Expanded village polygon radius → 50m</span>
+            </div>
+            <div class="flex items-start gap-gutter-sm px-gutter-xs py-gutter-xs rounded-sm bg-dark-surface-container-low">
+              <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-dark-primary shrink-0">[TELEM]</span>
+              <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-dark-on-surface">12:35:10 Swarm state → in_flight (3/3 armed)</span>
+            </div>
+          </div>
+        </article>
+      </aside>
+
+    </main>
+  </div>
+
+  <script>
+    (function () {
+      const grid = document.getElementById("workspace-grid");
+      const leftHandle = document.getElementById("resizer-left");
+      const rightHandle = document.getElementById("resizer-right");
+
+      function attachResizer(handle, side) {
+        if (!handle || !grid) return;
+        handle.addEventListener("pointerdown", (e) => {
+          e.preventDefault();
+          handle.setPointerCapture(e.pointerId);
+          const rect = grid.getBoundingClientRect();
+          const onMove = (ev) => {
+            if (side === "left") {
+              const w = Math.min(440, Math.max(240, ev.clientX - rect.left - 24));
+              grid.style.setProperty("--left-col", w + "px");
+            } else {
+              const w = Math.min(540, Math.max(320, rect.right - ev.clientX - 24));
+              grid.style.setProperty("--right-col", w + "px");
+            }
+          };
+          const onUp = () => {
+            window.removeEventListener("pointermove", onMove);
+            window.removeEventListener("pointerup", onUp);
+          };
+          window.addEventListener("pointermove", onMove);
+          window.addEventListener("pointerup", onUp);
+        });
+      }
+
+      attachResizer(leftHandle, "left");
+      attachResizer(rightHandle, "right");
+      const visionData = {
+        "drone-1": {
+          badge: "DRONE-01 · 1.1s",
+          text: "Open mountain village clearing with a white rescue SUV parked along the gravel access road. An orange SAR ground marker is visible on the grass 12m east of the vehicle."
+        },
+        "drone-2": {
+          badge: "DRONE-02 · 1.2s",
+          text: "Dry rocky riverbed bordered by pine forest. Two hikers in high-visibility jackets are standing beside an orange SAR marker tarp near the eastern bank. Clear approach for low-altitude inspection."
+        },
+        "drone-3": {
+          badge: "DRONE-03 · 1.0s",
+          text: "Forested mountain ridge trail with a parked utility pickup truck near a small timber structure. Canopy density is moderate; maintaining 50m overwatch relay altitude."
+        }
+      };
+
+      const droneCards = document.querySelectorAll(".drone-card");
+      const visionBadge = document.getElementById("vision-drone-badge");
+      const visionDesc = document.getElementById("vision-description");
+
+      function selectDrone(droneId) {
+        droneCards.forEach((card) => {
+          const isMatch = card.getAttribute("data-drone-select") === droneId;
+          card.classList.toggle("border-2", isMatch);
+          card.classList.toggle("border-dark-primary", isMatch);
+          card.classList.toggle("border", !isMatch);
+          card.classList.toggle("border-dark-outline-variant", !isMatch);
+        });
+        if (visionData[droneId]) {
+          visionBadge.textContent = visionData[droneId].badge;
+          visionDesc.textContent = visionData[droneId].text;
+        }
+      }
+
+      droneCards.forEach((card) => {
+        card.addEventListener("click", () => selectDrone(card.getAttribute("data-drone-select")));
+      });
+
+      document.querySelectorAll("[data-ask-vision]").forEach((btn) => {
+        btn.addEventListener("click", () => selectDrone(btn.getAttribute("data-ask-vision")));
+      });
+
+      const yoloBtn = document.getElementById("btn-toggle-yolo");
+      const yoloOverlays = document.querySelectorAll(".yolo-overlay");
+      let yoloOn = true;
+      yoloBtn.addEventListener("click", () => {
+        yoloOn = !yoloOn;
+        yoloOverlays.forEach((el) => el.classList.toggle("hidden", !yoloOn));
+        yoloBtn.querySelector("span").textContent = yoloOn ? "YOLO Boxes: ON" : "YOLO Boxes: OFF";
+      });
+
+      const logsBtn = document.getElementById("btn-toggle-logs");
+      const logsBody = document.getElementById("logs-body");
+      const logsChevron = document.getElementById("logs-chevron");
+      logsBtn.addEventListener("click", () => {
+        const expanded = logsBtn.getAttribute("aria-expanded") === "true";
+        logsBtn.setAttribute("aria-expanded", String(!expanded));
+        logsBody.classList.toggle("hidden", expanded);
+        logsChevron.textContent = expanded ? "chevron_right" : "expand_more";
+      });
+
+      const cmdForm = document.getElementById("nl-command-form");
+      const cmdInput = document.getElementById("nl-command-input");
+      const nlThread = document.getElementById("nl-thread");
+
+      function dispatchCommand(text) {
+        const clean = text.trim();
+        if (!clean) return;
+        const now = new Date().toTimeString().slice(0, 8);
+        const row = document.createElement("div");
+        row.className = "flex items-start justify-between gap-gutter-md pt-gutter-xs border-t border-dark-outline-variant";
+        row.innerHTML =
+          '<div class="flex flex-col gap-gutter-xs">' +
+          '<span data-design-text-token="body-sm" class="font-body text-body-sm text-dark-on-surface"><strong>Operator:</strong> &ldquo;' +
+          clean.replace(/</g, "&lt;") +
+          '&rdquo;</span>' +
+          '<span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-dark-primary">WS &rarr; {type: &quot;command&quot;, text: &quot;' +
+          clean.replace(/</g, "&lt;") +
+          '&quot;}</span>' +
+          "</div>" +
+          '<span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-dark-on-surface-variant tabular-nums">' +
+          now +
+          "</span>";
+        nlThread.appendChild(row);
+        nlThread.scrollTop = nlThread.scrollHeight;
+
+        const logRow = document.createElement("div");
+        logRow.className = "flex items-start gap-gutter-sm px-gutter-xs py-gutter-xs rounded-sm bg-dark-surface-container-low";
+        logRow.innerHTML =
+          '<span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-dark-primary shrink-0">[NLP]</span>' +
+          '<span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-dark-on-surface">' +
+          now +
+          ' Parsed &ldquo;' +
+          clean.replace(/</g, "&lt;") +
+          "&rdquo;</span>";
+        logsBody.prepend(logRow);
+      }
+
+      cmdForm.addEventListener("submit", (e) => {
+        e.preventDefault();
+        dispatchCommand(cmdInput.value);
+        cmdInput.value = "";
+      });
+
+      document.querySelectorAll("[data-quick-cmd]").forEach((btn) => {
+        btn.addEventListener("click", () => dispatchCommand(btn.getAttribute("data-quick-cmd")));
+      });
+
+      const micBtn = document.getElementById("btn-mic-toggle");
+      let listening = false;
+      micBtn.addEventListener("click", () => {
+        listening = !listening;
+        micBtn.classList.toggle("bg-dark-error", listening);
+        micBtn.classList.toggle("text-dark-on-error", listening);
+        micBtn.classList.toggle("bg-dark-surface-container-low", !listening);
+        micBtn.classList.toggle("text-dark-primary", !listening);
+        cmdInput.placeholder = listening
+          ? "Listening for voice command..."
+          : "Speak or type a command (e.g. 'Have Drone 3 orbit at 40m')...";
+      });
+    })();
+  </script>
+
+
+</body></html>
