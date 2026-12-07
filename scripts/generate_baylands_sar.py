@@ -221,8 +221,11 @@ def main():
     px4_worlds = os.path.expanduser("~/PX4-Autopilot/Tools/simulation/gz/worlds")
     if os.path.isdir(px4_worlds):
         px4_copy = os.path.join(px4_worlds, "baylands_sar.sdf")
-        shutil.copy2(OUT_PATH, px4_copy)
-        print(f"  Copied to PX4: {px4_copy}")
+        if os.path.islink(px4_copy) and os.path.realpath(px4_copy) == os.path.realpath(OUT_PATH):
+            print(f"  PX4 worlds dir already symlinked — skipping copy")
+        else:
+            shutil.copy2(OUT_PATH, px4_copy)
+            print(f"  Copied to PX4: {px4_copy}")
 
 
 if __name__ == "__main__":
