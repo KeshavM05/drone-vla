@@ -27,7 +27,7 @@ NUM_ORANGE = 2
 NUM_BLUE = 2
 RADIUS = 0.5  # 1m diameter — larger for visibility from altitude
 HEIGHT = 0.5  # 50cm tall cylinder
-MARKER_Z = 5.0  # well above terrain (baylands terrain varies ±3m around spawn)
+MARKER_Z = 0.25  # on ground plane (z=0) — half of HEIGHT pokes above surface
 
 
 def random_point():
@@ -66,7 +66,7 @@ HEADER = """\
       <linear_velocity>{wind_x} {wind_y} {wind_z}</linear_velocity>
     </wind>
     <scene>
-      <ambient>0.8 0.5 1</ambient>
+      <ambient>0.9 0.9 0.9 1</ambient>
       <grid>false</grid>
       <sky>
         <clouds>true</clouds>
@@ -147,6 +147,9 @@ def orange_marker(idx, x, y):
       <static>true</static>
       <pose>{x:.1f} {y:.1f} {MARKER_Z:.2f} 0 0 0</pose>
       <link name="link">
+        <collision name="pad_collision">
+          <geometry><cylinder><radius>{RADIUS}</radius><length>{h}</length></cylinder></geometry>
+        </collision>
         <visual name="pad">
           <geometry><cylinder><radius>{RADIUS}</radius><length>{h}</length></cylinder></geometry>
           <material>
@@ -182,6 +185,9 @@ def blue_helipad(idx, x, y):
       <static>true</static>
       <pose>{x:.1f} {y:.1f} {MARKER_Z:.2f} 0 0 0</pose>
       <link name="link">
+        <collision name="pad_collision">
+          <geometry><cylinder><radius>{RADIUS}</radius><length>{h}</length></cylinder></geometry>
+        </collision>
         <visual name="pad">
           <geometry><cylinder><radius>{RADIUS}</radius><length>{h}</length></cylinder></geometry>
           <material>
