@@ -25,7 +25,7 @@ The full launch script on the instance handles everything:
 
 ```bash
 ssh ubuntu@<IP>
-bash /tmp/launch_v3.sh
+bash ~/drone-vla/scripts/ec2_launch.sh
 ```
 
 This script:
