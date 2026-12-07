@@ -270,14 +270,14 @@ Things that need manual sync when one side changes them:
 
 Decisions that affect both agents — record here so neither reverses them.
 
-- **2026-12-07**: Default world is `sar_village` (not `baylands_sar`). Baylands is for wind testing.
+- **2026-12-07**: Default world changed to `baylands_sar` (user decision Dec 7). Start script, test scripts updated.
 - **2026-12-07**: Wind is off by default (env vars default to 0). Enable explicitly for testing.
 - **2026-12-07**: 2 drones is the default everywhere (SwarmManager, CC, start script). Don't change to 3 without testing.
 - **2026-12-07**: Camera topic filter must use `t.endswith("imager/image")` — never `"imager/image" in t`.
 - **2026-12-07**: WindEffects plugin (`gz-sim-wind-effects-system`) deadlocks Gazebo on EC2. Commented out in sar_village.sdf. Do NOT re-enable without testing on EC2 first.
 - **2026-12-07**: Camera resolution is 640x480@5fps (`mono_cam_lowres`). Stock 1280x960@30fps causes 62GB memory leak in Gazebo.
 - **2026-12-07**: Drones yaw to north (0°) on takeoff. Gazebo spawn heading (~241°) was confusing "forward" commands. `_handle_arming` now publishes yaw=0.0 and sets `_hold_yaw`.
-- **2026-12-07**: Default world is `sar_village` for all testing. Baylands has NED altitude issues with varying terrain. Only use baylands for wind testing (if/when WindEffects is fixed).
+- **2026-12-07**: Default world is `baylands_sar` for all testing (user decision). Note: baylands terrain has varying elevation — NED altitude is relative to spawn, so drones may appear underground over higher terrain. sar_village available as fallback via `PX4_GZ_WORLD=sar_village`.
 - **2026-12-07**: `setup_px4_models.sh` now REPLACES existing model dirs (not skips). Always re-run after pulling model changes.
 - **2026-12-07**: Do NOT use `python3 -I` for project scripts — the `-I` flag isolates from site-packages, breaking pydantic/other imports.
 - **2026-12-07**: Detection dropout at 7.5m is LOCAL-ONLY (CPU Gazebo rendering). EC2 GPU has zero dropout from 9.9m to 4.8m. Demo should target EC2.

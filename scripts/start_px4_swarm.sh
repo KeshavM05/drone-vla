@@ -8,8 +8,8 @@ PX4_DIR="$HOME/PX4-Autopilot"
 NUM_DRONES=${1:-2}
 # Default model for all drones (overridden by DRONE_MODELS below)
 PX4_MODEL=${2:-gz_x500_mono_cam_45}
-# Gazebo world: sar_village (buildings + targets), default, baylands, etc.
-PX4_GZ_WORLD=${PX4_GZ_WORLD:-sar_village}
+# Gazebo world: baylands_sar (default), sar_village, default, etc.
+PX4_GZ_WORLD=${PX4_GZ_WORLD:-baylands_sar}
 # Per-drone models: drone 1 = 45° scout, drone 2 = down-facing lander
 # Format: "model1,model2,model3" — falls back to PX4_MODEL if not set
 DRONE_MODELS=${DRONE_MODELS:-"gz_x500_mono_cam_45,gz_x500_mono_cam_down"}

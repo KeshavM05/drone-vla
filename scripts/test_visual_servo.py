@@ -103,7 +103,7 @@ def main():
     except Exception:
         active_world = None
     world_order = [active_world] if active_world else []
-    for w in ["sar_village", "baylands_sar"]:
+    for w in ["baylands_sar", "sar_village"]:
         if w not in world_order:
             world_order.append(w)
     print(f"Active Gazebo world: {active_world}, search order: {world_order}")
