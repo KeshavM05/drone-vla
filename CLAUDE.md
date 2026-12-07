@@ -9,37 +9,43 @@ Voice/text commands → Claude (Bedrock) intent extraction → autonomous multi-
 AegisSwarm C2 for Cansbridge Scholars demo. Build-in-public journey — demo artifacts saved in `demos/` folder. Ubuntu 22.04 dev machine.
 
 ### Demo Scenarios
-1. **Search & Rescue** — voice command → area partition → parallel grid sweep → detection → converge
-2. **Overwatch / Bogey Track** — perimeter orbit → dynamic retask → pursuit tracking
-3. **Precision Landing** — PID visual servoing onto colored helipad markers
+1. **Search & Rescue** — NL command → area partition → parallel grid sweep → YOLO/color detection → converge
+2. **Scout & Land** — scout drone (45° cam) spots helipad markers → estimates GPS → dispatches lander drone for precision landing
+3. **Overwatch / Bogey Track** — perimeter orbit → dynamic retask → visual following with PID tracking
+4. **Precision Landing** — PID visual servoing onto colored helipad markers (blue/orange with white H)
 
 ### Hardware Constraint
 No gimbal on real drone (SpeedyBee F405 V4). Camera is fixed at **45 degrees forward-down** — best compromise for SAR sweep, tracking, and precision land approach. Both sim models (`x500_mono_cam_45` scout, `x500_mono_cam_down` nadir lander) match this constraint.
 
 ## Stack
 - **Flight controller**: PX4 v1.16 SITL
-- **LLM**: Claude API via AWS Bedrock for structured intent extraction
+- **LLM**: Claude Haiku 4.5 via AWS Bedrock for structured intent extraction
 - **Middleware**: Python + ROS2 (Humble) nodes via MicroXRCE-DDS
-- **STT**: faster-whisper for local speech-to-text
-- **Simulation**: PX4 SITL + Gazebo Harmonic
-- **Path planning**: Voronoi decomposition, APF, boustrophedon sweep
+- **CV/Detection**: YOLOv8n (GPU) + HSV color filtering for SAR markers, visual servoing + visual following PID controllers
+- **STT**: faster-whisper for local speech-to-text (not yet wired to live pipeline)
+- **Simulation**: PX4 SITL + Gazebo Harmonic (headless on local, GUI on EC2)
+- **Path planning**: Boustrophedon sweep, formations, GPS waypoint navigation
+- **Web UI**: FastAPI + WebSocket Command Center with MJPEG camera streams
 
 ## Project Structure
 ```
 drone_vla/
   stt/            — Speech-to-text (faster-whisper)
   nlp/            — Intent parsing (Claude Bedrock) + Pydantic schemas
+  cv/             — Computer vision (YOLO detection, visual servo, visual follow, scout coordination)
   orchestrator/   — Fleet manager, path planner, mission executor
-  flight/         — PX4 drone controller, collision avoidance, GPS/NED utils
+  flight/         — PX4 drone controller (swarm_node), collision avoidance, GPS/NED utils
   ros2_bridge/    — ROS2 node wrappers (STT, orchestrator, intent)
-  web/            — Command Center (FastAPI + WebSocket dashboard)
+  web/            — Command Center (FastAPI + WebSocket dashboard), camera manager
 config/           — YAML config + JSON mission schemas
-scripts/          — PX4 SITL launcher, tests, command center starter, EC2 launch
-models/           — Custom Gazebo drone models (x500_mono_cam_45, x500_mono_cam_down)
+scripts/          — PX4 SITL launcher, tests, command center starter, EC2 launch/setup
+models/           — Custom Gazebo drone models (x500_mono_cam_45, x500_mono_cam_down, mono_cam_lowres)
 worlds/           — Custom Gazebo worlds (sar_village, baylands_sar)
 ros2_ws/          — ROS2 workspace with px4_msgs (source this for ROS2)
 tests/            — pytest tests
+demos/            — Build-in-public demo artifacts and daily summaries
 docs/             — OpenKnowledge documentation (all guides, error bibles, API ref, planning)
+SYNC.md           — Multi-agent coordination file (Local ↔ EC2 agent sync)
 ```
 
 ## Commands
@@ -48,13 +54,19 @@ docs/             — OpenKnowledge documentation (all guides, error bibles, API
 - `drone-vla` — Run with voice input (requires microphone)
 - `pytest` — Run tests
 - `bash ~/drone-vla/scripts/start_px4_swarm.sh` — Launch 2-drone PX4 SITL swarm + MicroXRCEAgent
-- `python3 ~/drone-vla/scripts/test_px4_ros2_swarm.py` — Swarm test (arm, takeoff, triangle, land)
+- `python3 ~/drone-vla/scripts/start_command_center.py --live` — Launch Command Center in live PX4 mode (http://localhost:8080)
 - `python3 ~/drone-vla/scripts/set_px4_params.py` — Disable PX4 preflight checks via pymavlink
-- `python3 ~/drone-vla/scripts/test_collision_avoidance.py` — Test collision avoidance with 3 drones
-- `python3 ~/drone-vla/scripts/start_command_center.py` — Launch Command Center (http://localhost:8080)
-- `python3 ~/drone-vla/scripts/test_camera_bridge.py` — Test Gazebo camera → ROS2 image bridge
 - `bash ~/drone-vla/scripts/setup_px4_models.sh` — Symlink custom models + worlds into PX4
+- `bash ~/drone-vla/scripts/cleanup_disk.sh` — Kill all sim processes, delete PX4/Gazebo temp files, clear caches
+- `python3 ~/drone-vla/scripts/test_px4_ros2_swarm.py` — Swarm test (arm, takeoff, triangle, land)
+- `python3 ~/drone-vla/scripts/test_collision_avoidance.py` — Test collision avoidance with 3 drones
+- `python3 ~/drone-vla/scripts/test_camera_bridge.py` — Test Gazebo camera → ROS2 image bridge
+- `python3 ~/drone-vla/scripts/test_scout_and_land.py` — Test scout-and-land E2E pipeline
+- `python3 ~/drone-vla/scripts/test_drone_follow.py` — Test visual following between drones
+- `python3 ~/drone-vla/scripts/test_wind_landing.py` — Test precision landing in wind
+- `python3 ~/drone-vla/scripts/generate_baylands_sar.py` — Regenerate baylands world with random marker positions
 - `bash ~/drone-vla/scripts/ec2_launch.sh` — Full EC2 stack: swap + Xorg + Gazebo + drones + CC
+- `bash ~/drone-vla/scripts/ec2_setup.sh` — Base EC2 install (PX4, ROS2, Gazebo, DCV)
 
 ## Documentation
 This project uses **OpenKnowledge** for all documentation. This is a hard requirement — follow it throughout the entire development process.
@@ -80,13 +92,23 @@ docs/
     px4-sitl-setup.md              — PX4 v1.16 multi-drone SITL with Gazebo + ROS2
     command-center.md              — Command Center web UI guide
     disk-management.md             — Disk space management
+    error-bible.md                 — Full project error history (Day 1 → present, 35+ issues)
+    ec2-error-bible.md             — EC2-specific troubleshooting (15 issues, 7 phases)
+    ec2-remote-sim.md              — EC2 GPU simulation setup guide
+    env-sync.md                    — Local ↔ EC2 environment parity tracking
   api/
     mission-schemas.md             — Pydantic model reference
     fleet-manager.md               — Fleet allocation and failover API
   plan/
     current-status.md              — Living snapshot of project state
     feature-backlog.md             — Organized feature backlog
-    daily-log.md                   — Daily progress log
+    daily-log.md                   — Daily progress log (Day 1 → present)
+    master-plan.md                 — Overall project plan
+    feasibility-analysis.md        — Technical feasibility assessment
+    cost-feasibility-analysis.md   — AWS cost analysis
+    hardware-recommendations.md    — Drone hardware recommendations
+    week-1-foundation.md           — Week 1 plan
+    week-2-3-core-pipeline.md      — Week 2-3 plan
   milestones/
     phase-1-simulation.md          — 14-day MVP plan
 ```
@@ -178,6 +200,8 @@ These are non-obvious bugs in PX4 v1.16 SITL that cost hours to debug:
 - **Force-arm (param2=21196)**: Needed in SITL because `pre_flight_checks_pass: false` even after disabling check params.
 - **Multi-drone spawning**: Drone 1 starts Gazebo (`PX4_SIM_MODEL=gz_x500_mono_cam_45`). Drones 2+ need `PX4_GZ_STANDALONE=1` + `PX4_GZ_MODEL_NAME`. Must spawn model via `gz service` BEFORE PX4 instance. 8s sleep between spawns.
 - **Flight logs eat disk**: 3 idle drones = 27+ GB in hours. `SDLOG_MODE=-1` disables logging. Kill processes BEFORE deleting files (open file descriptors hold disk).
+- **Local machine needs headless Gazebo**: On 16GB RAM machines, Gazebo GUI eats 148% CPU + GPU, starving physics. Use `HEADLESS=1` with PX4 or kill the GUI: `kill $(pgrep -f 'gz sim -g')`. Without this, PX4 `pos_valid` never becomes true.
+- **Camera resolution is 640x480**: `mono_cam_lowres` model outputs 640x480@5fps. All CV modules must match this. Config `detection.confidence` must be 0.3 (not 0.4) for small objects at altitude.
 - **Full error bible**: See `docs/guides/error-bible.md` (all issues) and `docs/guides/ec2-error-bible.md` (EC2-specific) for symptoms, root causes, and fixes.
 
 ## Multi-Agent Coordination
@@ -207,5 +231,9 @@ Two agents work on this project as coworkers — **Local** and **EC2**. Both run
 - All drone IDs are 1-based integers
 - GPS coordinates as decimal degrees (lat, lon)
 - Altitudes in meters AGL (above ground level)
+- Camera frames: 640x480 native from Gazebo, no downscaling. All CV modules use FRAME_W=640, FRAME_H=480
+- 2 drones default everywhere (SwarmManager, Command Center, start script). Don't change to 3 without testing
+- Drone 1 = scout (45° camera), Drone 2 = lander (nadir camera)
 - Config via YAML (`config/default.yaml`), overridable via env vars
+- NLP extracts intent only — never ask the LLM to compute coordinates, bearings, or trig math
 - Node.js 24+ required for OpenKnowledge (`fnm use 24`)
