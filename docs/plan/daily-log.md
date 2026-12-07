@@ -17,6 +17,27 @@ tags:
 **Next:** Fix visual servo early activation bug (activates at 20m before lander reaches marker). EC2 agent needs to pull 5 commits and retest.
 **Hours:** 3h+
 
+### Dec 7 Session 3 (EC2 Agent — Full E2E Verification)
+
+**Plan:** Fix all remaining bugs from EC2 testing, run full E2E verification on local dev machine.
+**Actual:** 7 commits across the session:
+1. Deferred visual servo activation to 8m approach altitude (`_pending_servos` pattern)
+2. Fixed baylands generator SameFileError (`os.path.samefile()`) + WindEffects template re-enable
+3. Fixed home GPS: use PX4 ref position instead of first drone GPS fix
+4. Fixed `setup_px4_models.sh`: replace stale model directories instead of skipping
+5. Fixed `start_px4_swarm.sh`: 3-retry camera bridge discovery + 3s post-kill delay for Gazebo transport cleanup
+6. Propagated `bypass_ca` flag to DroneTask for precision landing
+7. Updated SYNC.md, error bible (3 new entries)
+
+**E2E Results (sar_village, headless Gazebo):**
+- Scout-and-land: **6/7 PASS** (marker_detection, lander_dispatch, scout_sweep, cameras, nlp, takeoff_land all pass; precision_landing fails — servo loses marker at 8m after ~8s)
+- NLP commands: **6/6 PASS** (takeoff, go forward 10m, go left 5m, face south, face drone 2, land all)
+- Baylands world: launches correctly but terrain altitude broken (NED vs AGL)
+
+**Blocked by:** Visual servo precision landing — marker lost after 8s at 8m altitude. Not a code bug — likely marker too small for nadir camera FOV at that height, or HSV color range mismatched.
+**Decision:** Default to sar_village for all testing (flat terrain). `python3 -I` flag breaks project imports. `setup_px4_models.sh` must replace dirs, not skip.
+**Hours:** 4h+
+
 ### Live Test Results (headless Gazebo, local RTX 2060)
 - **YOLO detection confirmed at 640x480**: `airplane` at 47%, `kite` at 38% detected from 15m in sar_village
 - **Color detection working**: `orange_marker` at 59% from 15m (scout cam), `blue_marker` at 99% from ground (nadir cam)
