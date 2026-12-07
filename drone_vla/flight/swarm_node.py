@@ -79,6 +79,7 @@ class SwarmManager(Node):
         self._tasks: dict[int, DroneTask] = {}
         self._hold_yaw: dict[int, float] = {}
         self._visual_servos: dict[int, VisualServo] = {}
+        self._follow_targets: dict[int, tuple[int, float]] = {}
         self._detector = None
         self._tick_count = 0
         self._armed_sent = False
@@ -172,8 +173,12 @@ class SwarmManager(Node):
 
     def _handle_in_flight(self):
         self._scout_tick()
+        self._follow_tick()
 
         for d in self.drones:
+            if d.id in self._follow_targets:
+                continue
+
             servo = self._visual_servos.get(d.id)
             if servo and servo.active and self._detector:
                 dets = self._detector.get_detections(d.id)
@@ -264,6 +269,36 @@ class SwarmManager(Node):
             f"{sighting.color} helipad at ({sighting.lat:.6f}, {sighting.lon:.6f}) "
             f"— visual servo will activate on arrival"
         )
+
+    def _follow_tick(self):
+        """Update follower drone positions to trail their leaders."""
+        for follower_id, (leader_id, offset_m) in list(self._follow_targets.items()):
+            follower = next((d for d in self.drones if d.id == follower_id), None)
+            leader = next((d for d in self.drones if d.id == leader_id), None)
+            if not follower or not leader or not leader.pos.valid or not follower.pos.valid:
+                continue
+
+            heading = leader.pos.heading_rad
+            trail_x = leader.pos.x - offset_m * math.cos(heading)
+            trail_y = leader.pos.y - offset_m * math.sin(heading)
+            z = self.ca.assigned_altitude_ned(follower_id)
+
+            yaw = math.atan2(leader.pos.y - follower.pos.y, leader.pos.x - follower.pos.x)
+            follower.publish_trajectory(trail_x, trail_y, z, yaw)
+
+    def command_follow(self, follower_id: int, leader_id: int, offset_m: float = 10.0):
+        """Command a drone to follow another drone at a fixed offset behind it."""
+        self._tasks.pop(follower_id, None)
+        self._follow_targets[follower_id] = (leader_id, offset_m)
+        self.get_logger().info(
+            f"Drone {follower_id}: following drone {leader_id} at {offset_m:.0f}m offset"
+        )
+
+    def command_stop_follow(self, follower_id: int):
+        """Stop a drone from following its leader."""
+        if follower_id in self._follow_targets:
+            del self._follow_targets[follower_id]
+            self.get_logger().info(f"Drone {follower_id}: stopped following")
 
     def _handle_landing(self):
         landing_drones = [d for d in self.drones if d.id in self._landing_ids]
@@ -390,6 +425,7 @@ class SwarmManager(Node):
                 "task_active": task is not None and not task.complete if task else False,
                 "task_wp": f"{task.current_index}/{len(task.waypoints)}" if task else "—",
                 "precision_land": d.id in self._visual_servos and self._visual_servos[d.id].active,
+                "following": self._follow_targets.get(d.id, (None, None))[0],
             })
         return result
 

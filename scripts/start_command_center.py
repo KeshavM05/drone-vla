@@ -80,6 +80,10 @@ def start_live_mode(config, num_drones=3, camera_topics=None):
         if waypoints == "RTH":
             swarm.command_land()
             return
+        if isinstance(waypoints, tuple) and waypoints[0] == "FOLLOW":
+            _, leader_id, offset = waypoints
+            swarm.command_follow(drone_id, leader_id, offset)
+            return
         gps_wps = [(wp.lat, wp.lon, wp.alt_m) for wp in waypoints]
         swarm.assign_gps_waypoints(drone_id, gps_wps)
 

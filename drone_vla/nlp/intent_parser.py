@@ -63,7 +63,7 @@ Respond with ONLY valid JSON (no markdown, no explanation):
 
 MissionCommand fields:
 - mission_type: area_search | perimeter_patrol | formation_flight | point_inspection | \
-relay_station | return_to_home | takeoff | land | loiter | scene_analysis | set_heading | precision_land | goto
+relay_station | return_to_home | takeoff | land | loiter | scene_analysis | set_heading | precision_land | goto | follow
   goto: "go to altitude 25m", "fly to 30 meters", "move north 50m", "go to the warehouse", \
 "change altitude to 20m", "climb to 40m", "descend to 10m" — moves the drone to a \
 position and/or altitude. Use target_point for a destination (GPS), or just altitude_agl_m \
@@ -81,6 +81,10 @@ otherwise set heading_deg to the rotation amount and add "relative" in raw_inten
 "land on the orange marker", "land precisely on the target" — vision-guided precision \
 landing on a colored marker. Set target_color to the marker color (blue, orange, red, yellow). \
 Default color is blue. Assign to the drone that should land.
+  follow: "drone 2 follow drone 1", "have the second drone trail the first", \
+"drone 2 shadow drone 1 at 15 meters" — one drone follows another, maintaining \
+a configurable offset behind the leader. Set follow_drone_id to the leader's ID, \
+follow_offset_m to the trailing distance (default 10m). Assign the follower drone.
 - assignment: {"drone_ids": [int], "group_name": str|null}
 - search_polygon: [{"lat": float, "lon": float}, ...] — for area_search
 - perimeter_polygon: [{"lat": float, "lon": float}, ...] — for perimeter_patrol
@@ -93,6 +97,8 @@ Default color is blue. Assign to the drone that should land.
 - sensor_mode: rgb | thermal | thermal_rgb_fused | multispectral
 - target_classes: [str] — object types to detect
 - target_color: str — marker color for precision_land (blue|orange|red|yellow, default blue)
+- follow_drone_id: int — ID of the leader drone to follow (for follow mission type)
+- follow_offset_m: float — trailing distance in meters (default 10, for follow)
 - contingency: auto_rth | loiter_in_place | land_immediately | continue_mission
 - raw_intent: the original text fragment this command was parsed from\
 """

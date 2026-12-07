@@ -208,6 +208,15 @@ class SwarmBridge:
             self.add_log("info", f"PRECISION_LAND: drone {drone_id} → {color} marker", "executor")
             return {"type": "precision_land", "drone_id": drone_id, "target_color": color}
 
+        if mt == MissionType.FOLLOW:
+            drone_ids = cmd.assignment.drone_ids or [2]
+            leader_id = cmd.follow_drone_id or 1
+            offset = cmd.follow_offset_m or 10.0
+            for did in drone_ids:
+                self._swarm.command_follow(did, leader_id, offset)
+            self.add_log("info", f"FOLLOW: drones {drone_ids} following drone {leader_id} at {offset:.0f}m", "executor")
+            return {"type": "follow", "drones": drone_ids, "leader": leader_id, "offset_m": offset}
+
         if mt == MissionType.SCENE_ANALYSIS:
             drone_id = (cmd.assignment.drone_ids or [1])[0]
             return await self._run_scene_analysis(drone_id, cmd.raw_intent)

@@ -22,6 +22,7 @@ class MissionType(str, Enum):
     SET_HEADING = "set_heading"
     PRECISION_LAND = "precision_land"
     GOTO = "goto"
+    FOLLOW = "follow"
 
 
 class FormationType(str, Enum):
@@ -88,6 +89,8 @@ class MissionCommand(BaseModel):
     sensor_mode: Optional[SensorMode] = None
     target_classes: Optional[list[str]] = None
     target_color: Optional[str] = Field(default=None, description="Marker color for precision_land (blue, orange, red, yellow)")
+    follow_drone_id: Optional[int] = Field(default=None, description="Drone ID to follow (for follow mission type)")
+    follow_offset_m: Optional[float] = Field(default=None, ge=1.0, le=100.0, description="Distance behind leader in meters")
     overlap_pct: Optional[float] = Field(default=None, ge=0.0, le=100.0)
 
     duration_s: Optional[float] = Field(default=None, ge=0.0)

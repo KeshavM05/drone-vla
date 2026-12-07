@@ -57,6 +57,8 @@ class MissionExecutor:
             return await self._execute_rth(command)
         if command.mission_type == MissionType.TAKEOFF:
             return await self._execute_takeoff(command, drones)
+        if command.mission_type == MissionType.FOLLOW:
+            return await self._execute_follow(command, drones)
 
         mission = ActiveMission(
             mission_id=drones[0].current_mission_id if drones else "M0000",
@@ -211,6 +213,31 @@ class MissionExecutor:
                 await self._send_waypoints(d.drone_id, [wp])
 
         logger.info("Takeoff to %.0fm for drones %s", alt, mission.assigned_drones)
+        return mission
+
+    async def _execute_follow(
+        self, command: MissionCommand, drones: list[DroneState]
+    ) -> ActiveMission:
+        leader_id = command.follow_drone_id
+        offset = command.follow_offset_m or 10.0
+        followers = [d.drone_id for d in drones]
+
+        mission = ActiveMission(
+            mission_id=drones[0].current_mission_id if drones else "FOLLOW",
+            command=command,
+            assigned_drones=followers,
+            status=MissionStatus.EXECUTING,
+        )
+        self._active_missions[mission.mission_id] = mission
+
+        if self._send_waypoints:
+            for did in followers:
+                await self._send_waypoints(did, ("FOLLOW", leader_id, offset))
+
+        logger.info(
+            "Follow: drones %s following drone %d at %.0fm offset",
+            followers, leader_id, offset,
+        )
         return mission
 
     def abort_mission(self, mission_id: str):
