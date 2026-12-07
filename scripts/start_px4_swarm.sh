@@ -70,7 +70,7 @@ get_model() {
 
 DRONE1_MODEL=$(get_model 1)
 echo "Starting drone 1 (starts Gazebo, model: ${DRONE1_MODEL}, world: ${PX4_GZ_WORLD})..."
-HEADLESS=1 PX4_SYS_AUTOSTART=4001 PX4_SIM_MODEL="${DRONE1_MODEL}" PX4_GZ_WORLD="${PX4_GZ_WORLD}" \
+HEADLESS=${HEADLESS:-1} PX4_SYS_AUTOSTART=4001 PX4_SIM_MODEL="${DRONE1_MODEL}" PX4_GZ_WORLD="${PX4_GZ_WORLD}" \
     ./build/px4_sitl_default/bin/px4 -i 1 > /dev/null 2>&1 &
 PIDS+=($!)
 echo "  PID: ${PIDS[-1]}"
