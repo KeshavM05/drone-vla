@@ -15,7 +15,11 @@ AegisSwarm C2 for Cansbridge Scholars demo. Build-in-public journey — demo art
 4. **Precision Landing** — PID visual servoing onto colored helipad markers (blue/orange with white H)
 
 ### Hardware Constraint
-No gimbal on real drone (SpeedyBee F405 V4). Camera is fixed at **45 degrees forward-down** — best compromise for SAR sweep, tracking, and precision land approach. Both sim models (`x500_mono_cam_45` scout, `x500_mono_cam_down` nadir lander) match this constraint.
+No gimbal. Two drone roles with fixed cameras:
+- **Scout** (`x500_mono_cam_45`): camera at **45° forward-down** — good for SAR sweep, detection at altitude, visual following
+- **Lander** (`x500_mono_cam_down`): camera at **90° straight down** — good for precision landing on helipad markers
+
+Both use `mono_cam_lowres` sensor: 640x480 @ 5fps, 1.74 rad (100°) HFOV.
 
 ## Stack
 - **Flight controller**: PX4 v1.16 SITL

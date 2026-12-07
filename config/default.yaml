@@ -20,7 +20,7 @@ fleet:
   deconfliction_buffer_m: 5.0
 
 simulation:
-  sitl_instances: 3
+  sitl_instances: 2
   start_port: 14540
   home_lat: 47.397742
   home_lon: 8.545594

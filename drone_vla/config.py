@@ -42,7 +42,7 @@ class FleetConfig(BaseModel):
 
 
 class SimulationConfig(BaseModel):
-    sitl_instances: int = 3
+    sitl_instances: int = 2
     start_port: int = 14550
     home_lat: float = 47.397742
     home_lon: float = 8.545594

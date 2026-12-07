@@ -48,7 +48,7 @@ def discover_camera_topics(num_drones: int) -> dict[int, str]:
     return mapping
 
 
-def start_live_mode(config, num_drones=3, camera_topics=None):
+def start_live_mode(config, num_drones=2, camera_topics=None):
     """Wire ROS2 SwarmManager → FleetManager → MissionExecutor → Web bridge."""
     import rclpy
     from drone_vla.flight.swarm_node import SwarmManager
