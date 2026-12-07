@@ -178,6 +178,21 @@ These are non-obvious bugs in PX4 v1.16 SITL that cost hours to debug:
 - **Flight logs eat disk**: 3 idle drones = 27+ GB in hours. `SDLOG_MODE=-1` disables logging. Kill processes BEFORE deleting files (open file descriptors hold disk).
 - **Full error bible**: See `guides/ec2-error-bible.md` for all 15 known issues with symptoms, root causes, and fixes.
 
+## Multi-Agent Coordination
+Two agents work on this project as coworkers — **Local** (dev machine) and **EC2** (GPU sim instance). They coordinate via `AGENT_SYNC.md` in the repo root.
+
+### Rules for both agents
+- **Start of session**: `git pull`, then read `AGENT_SYNC.md`. Check if the other agent left messages or requests. Act on them.
+- **After meaningful work**: update your status section in `AGENT_SYNC.md`, add a message if the other agent needs to act, commit + push.
+- **Requests**: write in the Messages section with a clear action item. The other agent marks it ✅ when done.
+- **Shared decisions**: record in the Shared Decisions Log so neither agent reverses them.
+- **Environment changes**: update the Environment Parity Checklist if you change packages, configs, or symlinks.
+- **Never assume the other agent's state.** Check their status section. If stale, ask the user.
+
+### Who does what
+- **Local agent**: code changes, feature implementation, NLP tuning, doc updates
+- **EC2 agent**: live testing (PX4 SITL + Gazebo), camera/detection verification, performance testing, EC2-specific fixes
+
 ## Agent Rules (non-negotiable)
 - **Test before commit.** Run the relevant test (start server, run script, check UI) and confirm it works. Only then stage + commit + push. Never commit untested code.
 - **Docs + commit after every change.** Code commit first, then docs commit. If you made a decision, fixed a bug, or changed architecture — it goes in docs/ via OpenKnowledge MCP tools, then gets committed and pushed. No batching, no skipping.
