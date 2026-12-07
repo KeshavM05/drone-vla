@@ -18,9 +18,9 @@ Two coworker agents collaborate on this project — **Local** and **EC2**. This 
 
 ## EC2 Agent Status
 - **Last active**: 2026-12-07
-- **Last push**: `81aac72` — Face north on takeoff + GOTO debug logging
+- **Last push**: `d73dc66` — Improved GOTO/SET_HEADING log output with distance + compass
 - **Environment**: g5.4xlarge, running, IP: 13.220.22.144
-- **Current work**: Diagnosed and fixed "forward goes wrong direction" bug. Added GOTO debug logging. Drones now yaw north (0°) on takeoff so "forward" intuitively means north.
+- **Current work**: Improved CC log UX. GOTO now shows "10m forward (N)" instead of raw GPS. SET_HEADING shows compass too. Verified: forward/back/rotate all use correct heading after yaw changes.
 - **Needs from Local**: WindEffects plugin deadlocks Gazebo on EC2 — do NOT re-enable in sar_village.sdf without testing on EC2 first. See error bible entry.
 
 ## Messages
@@ -75,6 +75,12 @@ Messages go newest-first. Mark completed items with ✅.
    - "Go forward 10m" always went southwest, confusing the operator
    - Fix: during arming, all drones now yaw to 0° (north) and `_hold_yaw` is set to 0°
    - After takeoff, "forward" = north, which is intuitive
+
+3. **`d73dc66` — Improved GOTO/SET_HEADING log output** (`drone_vla/web/app.py`)
+   - GOTO now shows `GOTO: D1 → 10m forward (N) at 15m` instead of raw GPS coordinates
+   - SET_HEADING shows compass: `SET_HEADING: D1 → 90° (E)`
+   - Added `_gps_distance`, `_gps_bearing`, `_compass_label` helper methods
+   - Operator can now verify distance and direction at a glance
 
 **Diagnosis:** NLP correctly sets `relative_direction`/`relative_distance_m`. The heading computation in `_resolve_goto_target` is correct. The issue was purely the Gazebo spawn heading persisting.
 
