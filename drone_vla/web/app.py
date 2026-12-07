@@ -212,9 +212,11 @@ class SwarmBridge:
             drone_ids = cmd.assignment.drone_ids or [2]
             leader_id = cmd.follow_drone_id or 1
             offset = cmd.follow_offset_m or 10.0
+            target_label = cmd.target_classes[0] if cmd.target_classes else None
             for did in drone_ids:
-                self._swarm.command_follow(did, leader_id, offset)
-            self.add_log("info", f"FOLLOW: drones {drone_ids} following drone {leader_id} at {offset:.0f}m", "executor")
+                self._swarm.command_follow(did, leader_id, offset, visual=True, target_label=target_label)
+            mode = f"vision ({target_label})" if target_label else "vision + GPS"
+            self.add_log("info", f"FOLLOW: drones {drone_ids} → drone {leader_id} at {offset:.0f}m [{mode}]", "executor")
             return {"type": "follow", "drones": drone_ids, "leader": leader_id, "offset_m": offset}
 
         if mt == MissionType.SCENE_ANALYSIS:

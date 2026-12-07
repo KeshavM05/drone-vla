@@ -22,6 +22,7 @@ from drone_vla.flight.px4_drone import PX4Drone
 from drone_vla.flight.collision_avoidance import CAConfig, CollisionAvoidance
 from drone_vla.flight.geo import gps_to_ned
 from drone_vla.cv.visual_servo import VisualServo
+from drone_vla.cv.visual_follow import VisualFollower
 from drone_vla.cv.scout import ScoutCoordinator
 
 logger = logging.getLogger(__name__)
@@ -80,6 +81,7 @@ class SwarmManager(Node):
         self._hold_yaw: dict[int, float] = {}
         self._visual_servos: dict[int, VisualServo] = {}
         self._follow_targets: dict[int, tuple[int, float]] = {}
+        self._visual_followers: dict[int, VisualFollower] = {}
         self._detector = None
         self._tick_count = 0
         self._armed_sent = False
@@ -271,34 +273,65 @@ class SwarmManager(Node):
         )
 
     def _follow_tick(self):
-        """Update follower drone positions to trail their leaders."""
+        """Update follower positions — vision-based when possible, GPS fallback."""
         for follower_id, (leader_id, offset_m) in list(self._follow_targets.items()):
             follower = next((d for d in self.drones if d.id == follower_id), None)
             leader = next((d for d in self.drones if d.id == leader_id), None)
-            if not follower or not leader or not leader.pos.valid or not follower.pos.valid:
+            if not follower or not follower.pos.valid:
                 continue
 
+            vf = self._visual_followers.get(follower_id)
+            if vf and vf.active and self._detector:
+                dets = self._detector.get_detections(follower_id)
+                result = vf.tick(dets, follower.pos, follower.pos.heading_rad, follower.altitude_agl)
+                if result and result.target_visible:
+                    follower.publish_trajectory(
+                        result.target_x, result.target_y, result.target_z, result.target_yaw
+                    )
+                    continue
+
+            if not leader or not leader.pos.valid:
+                continue
             heading = leader.pos.heading_rad
             trail_x = leader.pos.x - offset_m * math.cos(heading)
             trail_y = leader.pos.y - offset_m * math.sin(heading)
             z = self.ca.assigned_altitude_ned(follower_id)
-
             yaw = math.atan2(leader.pos.y - follower.pos.y, leader.pos.x - follower.pos.x)
             follower.publish_trajectory(trail_x, trail_y, z, yaw)
 
-    def command_follow(self, follower_id: int, leader_id: int, offset_m: float = 10.0):
-        """Command a drone to follow another drone at a fixed offset behind it."""
+    def command_follow(
+        self,
+        follower_id: int,
+        leader_id: int,
+        offset_m: float = 10.0,
+        visual: bool = True,
+        target_label: str | None = None,
+    ):
+        """Command a drone to follow another. Uses vision when available, GPS fallback."""
         self._tasks.pop(follower_id, None)
         self._follow_targets[follower_id] = (leader_id, offset_m)
+
+        if visual and self._detector:
+            vf = VisualFollower(target_label=target_label)
+            vf.start()
+            self._visual_followers[follower_id] = vf
+            mode = f"vision ({target_label or 'any'}) + GPS fallback"
+        else:
+            self._visual_followers.pop(follower_id, None)
+            mode = "GPS only"
+
         self.get_logger().info(
-            f"Drone {follower_id}: following drone {leader_id} at {offset_m:.0f}m offset"
+            f"Drone {follower_id}: following drone {leader_id} at {offset_m:.0f}m — {mode}"
         )
 
     def command_stop_follow(self, follower_id: int):
         """Stop a drone from following its leader."""
         if follower_id in self._follow_targets:
             del self._follow_targets[follower_id]
-            self.get_logger().info(f"Drone {follower_id}: stopped following")
+        vf = self._visual_followers.pop(follower_id, None)
+        if vf:
+            vf.stop()
+        self.get_logger().info(f"Drone {follower_id}: stopped following")
 
     def _handle_landing(self):
         landing_drones = [d for d in self.drones if d.id in self._landing_ids]
@@ -426,6 +459,7 @@ class SwarmManager(Node):
                 "task_wp": f"{task.current_index}/{len(task.waypoints)}" if task else "—",
                 "precision_land": d.id in self._visual_servos and self._visual_servos[d.id].active,
                 "following": self._follow_targets.get(d.id, (None, None))[0],
+                "visual_follow": d.id in self._visual_followers and self._visual_followers[d.id].active,
             })
         return result
 

@@ -82,9 +82,11 @@ otherwise set heading_deg to the rotation amount and add "relative" in raw_inten
 landing on a colored marker. Set target_color to the marker color (blue, orange, red, yellow). \
 Default color is blue. Assign to the drone that should land.
   follow: "drone 2 follow drone 1", "have the second drone trail the first", \
-"drone 2 shadow drone 1 at 15 meters" — one drone follows another, maintaining \
-a configurable offset behind the leader. Set follow_drone_id to the leader's ID, \
-follow_offset_m to the trailing distance (default 10m). Assign the follower drone.
+"drone 2 shadow drone 1 at 15 meters", "follow that person", "track the vehicle" — \
+vision-based following with GPS fallback. The follower uses its camera to visually \
+track the target and steer toward it. Set follow_drone_id to the leader's ID (for \
+drone-to-drone), follow_offset_m to trailing distance (default 10m). For object \
+tracking ("follow the person"), set target_classes to what to track. Assign the follower drone.
 - assignment: {"drone_ids": [int], "group_name": str|null}
 - search_polygon: [{"lat": float, "lon": float}, ...] — for area_search
 - perimeter_polygon: [{"lat": float, "lon": float}, ...] — for perimeter_patrol
