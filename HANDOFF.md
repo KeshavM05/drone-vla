@@ -40,7 +40,12 @@ Build AegisSwarm: a natural language drone swarm command-and-control system usin
 ```
 scripts/start_command_center.py    — CC launcher: --live --drones N, defaults to NUM_DRONES env or 2
 scripts/start_px4_swarm.sh         — Swarm launcher: DRONE_MODELS env for per-drone camera models
+scripts/ec2_launch.sh              — Full EC2 stack: swap + Xorg + Gazebo + drones + bridges + CC
+scripts/ec2_setup.sh               — One-time EC2 provisioning (PX4, ROS2, Gazebo, DCV)
+scripts/setup_px4_models.sh        — Symlink custom models + worlds into PX4-Autopilot
 scripts/generate_baylands_sar.py   — Generates baylands_sar.sdf with random markers, copies to PX4 worlds dir
+models/x500_mono_cam_45/           — Custom 45° forward-down scout camera model
+models/x500_mono_cam_down/         — Custom nadir (90°) lander camera model
 drone_vla/web/app.py               — FastAPI backend, WebSocket bridge, MJPEG streaming
 drone_vla/web/camera.py            — CameraManager: ROS2 image → JPEG frames
 drone_vla/web/static/index.html    — Single-page Command Center dashboard (Copy Logs button added)
@@ -86,10 +91,15 @@ docs/plan/current-status.md        — Living status snapshot
   - `docs/plan/daily-log.md` — added Day 8 entry
   - `docs/plan/current-status.md` — added Dec 5 EC2 section
 
-### Housekeeping commit (Dec 6):
+### Housekeeping commits (Dec 6-7):
 
 - `699d828` — Update HANDOFF.md with local agent progress alongside EC2 agent
-- Doc updates committed: marker polish details in current-status.md and daily-log.md
+- `5c2b020` — Commit uncommitted doc updates from parallel agent
+- `1cddc46` — Merge HANDOFF.md: combine local + EC2 agent history
+- `29aa14c` — Add CC HTML snapshot, ignore Claude worktrees
+- `61da644` — Add EC2 launch script to repo (was only in /tmp, got wiped by reboot)
+- `01384b8` — Add custom Gazebo models, setup script, EC2 docs to repo
+- `67b36f9` — Remove hardcoded DCV password from scripts and docs
 
 ## 5. What failed and why
 
@@ -127,11 +137,21 @@ docs/plan/current-status.md        — Living status snapshot
 
 - DO NOT REPEAT: Installing `ultralytics` via pip without pinning setuptools after. It upgrades setuptools to 84.x which breaks colcon builds. Run `pip install setuptools==75.0.0` after.
 
+- DO NOT REPEAT: Storing scripts in `/tmp/` on EC2. `/tmp` is wiped on reboot. `launch_v3.sh` was lost this way on Dec 7. All scripts must live in the repo under `scripts/`.
+
 ## 6. Next step
 
-**First action:** Save `/tmp/launch_v3.sh` from EC2 into the repo as `scripts/ec2_launch.sh` so it survives instance replacement. SSH to EC2 (`ssh ubuntu@13.220.22.144`), `cat /tmp/launch_v3.sh`, save locally, commit.
+**DONE:**
+- ~~Save `/tmp/launch_v3.sh` from EC2 into the repo~~ → `scripts/ec2_launch.sh` (commit `61da644`)
+- ~~Save EC2 setup script~~ → `scripts/ec2_setup.sh` (commit `e539930`)
+- ~~Save custom Gazebo models to repo~~ → `models/x500_mono_cam_45/`, `models/x500_mono_cam_down/` (commit `01384b8`)
+- ~~Add model/world symlink script~~ → `scripts/setup_px4_models.sh` (commit `01384b8`)
+- ~~Remove hardcoded password from committed files~~ (commit `67b36f9`)
+- ~~Add EC2 section to CLAUDE.md with critical gotchas~~ (commit `01384b8`)
+- ~~EC2 repo synced~~ — `git pull` on EC2 at `67b36f9`, setup_px4_models.sh run
 
-**Then:**
+**Next:**
 1. Stop the EC2 instance if not actively testing (it's running and costing $2.42/hr): `aws ec2 stop-instances --instance-ids i-0005c4f8965277c95 --region us-east-1`
 2. Test scout-and-land end-to-end: start 2-drone swarm with mixed models (drone 1 = 45° scout, drone 2 = nadir lander), fly drone 1 over markers, verify it detects and dispatches drone 2 to land
 3. Consider attaching an elastic IP to avoid IP churn, or build the IP lookup into the launch workflow
+4. Consider terminating the stopped g5.2xlarge instance (i-0345149fd2cdea183) to stop EBS charges
