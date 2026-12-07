@@ -26,9 +26,11 @@ cleanup() {
 }
 trap cleanup EXIT INT TERM
 
-# ─── Source ROS2 ───
+# ─── Source ROS2 (disable nounset — ROS2 setup.bash uses unbound vars) ───
+set +u
 source /opt/ros/humble/setup.bash
 [ -f "$DRONE_VLA/ros2_ws/install/local_setup.bash" ] && source "$DRONE_VLA/ros2_ws/install/local_setup.bash"
+set -u
 
 # ─── 1. Swap + OOM protection ───
 echo "=== [1/9] Swap + OOM protection ==="
