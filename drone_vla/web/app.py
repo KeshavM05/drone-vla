@@ -270,6 +270,9 @@ class SwarmBridge:
             self.add_log("info", f"FOLLOW: drones {drone_ids} → drone {leader_id} at {offset:.0f}m [{mode}]", "executor")
             return {"type": "follow", "drones": drone_ids, "leader": leader_id, "offset_m": offset}
 
+        if mt == MissionType.AREA_SEARCH:
+            return await self._execute_area_search(cmd)
+
         if mt == MissionType.SCENE_ANALYSIS:
             drone_id = (cmd.assignment.drone_ids or [1])[0]
             return await self._run_scene_analysis(drone_id, cmd.raw_intent)
@@ -320,6 +323,74 @@ class SwarmBridge:
         except Exception as e:
             self.add_log("error", f"Vision analysis failed: {e}", "cv")
             return {"type": "scene_analysis", "error": str(e)}
+
+    async def _execute_area_search(self, cmd: MissionCommand) -> dict:
+        """Scout sweep: drone 1 sweeps the polygon, drone 2 on standby for auto-landing."""
+        from drone_vla.orchestrator.path_planner import plan_area_search
+        from drone_vla.cv.scout import ScoutCoordinator
+
+        scout_id = 1
+
+        if not cmd.search_polygon or len(cmd.search_polygon) < 3:
+            self.add_log("warning", "AREA_SEARCH: no valid search polygon", "executor")
+            return {"type": "area_search", "error": "no search polygon"}
+
+        if self._swarm.scout is None:
+            self._swarm.scout = ScoutCoordinator(scout_id=1, lander_id=2)
+        else:
+            self._swarm.scout.sightings.clear()
+            self._swarm.scout._dispatched.clear()
+
+        if not self._swarm._scout_event_cb:
+            self._swarm.on_scout_event(self._handle_scout_event)
+
+        alt = cmd.altitude_agl_m or 15.0
+        paths = plan_area_search(cmd.search_polygon, 1, alt, cmd.overlap_pct or 20.0)
+
+        if not paths or not paths[0]:
+            self.add_log("warning", "AREA_SEARCH: path planner returned no waypoints", "executor")
+            return {"type": "area_search", "error": "no waypoints planned"}
+
+        gps_wps = [(wp.lat, wp.lon, wp.alt_m) for wp in paths[0]]
+        self._swarm._hold_alt[scout_id] = -alt
+        self._swarm.assign_gps_waypoints(scout_id, gps_wps)
+
+        n_wps = len(gps_wps)
+        self.add_log(
+            "info",
+            f"SCOUT SWEEP: D{scout_id} → {n_wps} waypoints at {alt:.0f}m, D2 on standby",
+            "scout",
+        )
+        self.add_log(
+            "info",
+            "Scout-and-land pipeline ACTIVE — markers auto-dispatch lander",
+            "scout",
+        )
+
+        return {
+            "type": "area_search",
+            "scout_drone": scout_id,
+            "waypoints": n_wps,
+            "altitude_m": alt,
+            "scout_active": True,
+        }
+
+    def _handle_scout_event(self, event_type: str, data):
+        """Log scout sighting and lander dispatch events to CC WebSocket."""
+        if event_type == "sighting":
+            self.add_log(
+                "warning",
+                f"SCOUT SIGHTING: {data.color} helipad at "
+                f"({data.lat:.6f}, {data.lon:.6f}) — {data.confidence:.0%} confidence",
+                "scout",
+            )
+        elif event_type == "dispatch":
+            self.add_log(
+                "info",
+                f"LANDER DISPATCHED: D2 → {data.color} helipad at "
+                f"({data.lat:.6f}, {data.lon:.6f}) — approach → servo → land",
+                "scout",
+            )
 
     @staticmethod
     def _gps_distance(lat1: float, lon1: float, lat2: float, lon2: float) -> float:

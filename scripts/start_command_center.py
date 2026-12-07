@@ -94,6 +94,7 @@ def start_live_mode(config, num_drones=2, camera_topics=None):
 
     bridge.set_swarm_manager(swarm)
     bridge.set_executor(fleet, executor)
+    swarm.scout = None  # activated by area_search command
 
     cam = CameraManager()
     if not camera_topics:

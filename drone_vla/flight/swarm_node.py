@@ -95,6 +95,7 @@ class SwarmManager(Node):
         self.home_lon = home_lon
         self._home_set = False
         self.scout = ScoutCoordinator(scout_id=1, lander_id=2)
+        self._scout_event_cb = None
 
         self._timer = self.create_timer(1.0 / tick_rate_hz, self._tick)
         self.get_logger().info(
@@ -283,6 +284,8 @@ class SwarmManager(Node):
         )
 
         for sighting in new_sightings:
+            if self._scout_event_cb:
+                self._scout_event_cb("sighting", sighting)
             self._dispatch_lander(sighting)
 
     def _dispatch_lander(self, sighting):
@@ -316,6 +319,8 @@ class SwarmManager(Node):
             f"{sighting.color} helipad at ({sighting.lat:.6f}, {sighting.lon:.6f}) "
             f"— approach at 25m, descend to 8m, then visual servo"
         )
+        if self._scout_event_cb:
+            self._scout_event_cb("dispatch", sighting)
 
     def _follow_tick(self):
         """Update follower positions — vision-based when possible, GPS fallback."""
@@ -494,6 +499,10 @@ class SwarmManager(Node):
 
     def set_detector(self, detector):
         self._detector = detector
+
+    def on_scout_event(self, cb):
+        """Register callback for scout events: cb(event_type, data)."""
+        self._scout_event_cb = cb
 
     def command_precision_land(self, drone_id: int, target_color: str = "blue"):
         drone = next((d for d in self.drones if d.id == drone_id), None)
