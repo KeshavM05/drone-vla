@@ -64,12 +64,16 @@ class VisualServo:
         self._lost_since: float | None = None
         self._lost_timeout = 8.0
         self._descent_z: float | None = None
+        self._stall_check_time: float | None = None
+        self._stall_check_alt: float | None = None
 
     def start(self):
         self.active = True
         self.pid.reset()
         self._lost_since = None
         self._descent_z = None
+        self._stall_check_time = None
+        self._stall_check_alt = None
         logger.info("Visual servo started — tracking %s_marker", self.target_color)
 
     def stop(self):
@@ -77,6 +81,8 @@ class VisualServo:
         self.pid.reset()
         self._lost_since = None
         self._descent_z = None
+        self._stall_check_time = None
+        self._stall_check_alt = None
 
     def _pixels_to_meters(self, alt_agl: float) -> float:
         ground_width = 2.0 * alt_agl * math.tan(math.radians(CAMERA_HFOV_DEG / 2))
@@ -159,16 +165,26 @@ class VisualServo:
         target_y = drone_pos.y + ned_y
 
         centered = error_px < MAX_CENTER_ERR_PX
+        should_land = centered and alt_agl <= MIN_LAND_ALT
         if centered and alt_agl > MIN_LAND_ALT:
             if self._descent_z is None:
                 self._descent_z = drone_pos.z
+                self._stall_check_time = now
+                self._stall_check_alt = alt_agl
             self._descent_z += DESCENT_RATE * dt
             target_z = self._descent_z
+            if self._stall_check_time and now - self._stall_check_time > 3.0:
+                alt_change = self._stall_check_alt - alt_agl
+                if alt_change < 0.5:
+                    should_land = True
+                    logger.info("Servo: descent stalled (%.1fm in 3s) — on surface at %.1fm AGL", alt_change, alt_agl)
+                self._stall_check_time = now
+                self._stall_check_alt = alt_agl
         else:
             target_z = drone_pos.z
             self._descent_z = None
-
-        should_land = centered and alt_agl <= MIN_LAND_ALT
+            self._stall_check_time = None
+            self._stall_check_alt = None
 
         if int(now * 2) % 2 == 0 and self.pid.prev_t > 0:
             logger.info(

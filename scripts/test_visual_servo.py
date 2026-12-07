@@ -10,6 +10,7 @@ import math
 import re
 import logging
 logging.basicConfig(level=logging.INFO, format='%(name)s: %(message)s')
+sys.stdout.reconfigure(line_buffering=True)
 import rclpy
 from drone_vla.flight.swarm_node import SwarmManager, SwarmState
 from drone_vla.cv.detector import DetectionManager
@@ -71,6 +72,8 @@ def main():
     det.start()
     swarm.set_detector(det)
 
+    swarm.scout = None  # disable scout BEFORE spin — prevents auto-dispatch
+
     import threading
     spin_thread = threading.Thread(target=rclpy.spin, args=(swarm,), daemon=True)
     spin_thread.start()
@@ -94,7 +97,6 @@ def main():
         print(f"  D{d.id}: NED=({d.pos.x:.1f}, {d.pos.y:.1f}, {d.pos.z:.1f}) GPS=({d.pos.lat:.6f}, {d.pos.lon:.6f}) alt={d.altitude_agl:.1f}m")
 
     worlds_dir = os.path.expanduser("~/PX4-Autopilot/Tools/simulation/gz/worlds")
-    # Detect which Gazebo world is actually running
     import subprocess
     try:
         topics = subprocess.check_output(["gz", "topic", "-l"], timeout=5, text=True)
@@ -122,7 +124,6 @@ def main():
         return 1
 
     d2 = next(d for d in swarm.drones if d.id == 2)
-    swarm.scout = None  # disable scout — we control D2 manually
 
     print("\nStep 1: Waiting 5s for offboard heartbeat warmup...")
     time.sleep(5)
@@ -234,8 +235,12 @@ def main():
             break
 
     print(f"\nFinal: D2 alt={d2.altitude_agl:.1f}m")
-    swarm.destroy_node()
-    rclpy.shutdown()
+    det.stop()
+    try:
+        swarm.destroy_node()
+        rclpy.shutdown()
+    except Exception:
+        pass
     return 0
 
 
