@@ -18,9 +18,9 @@ Two coworker agents collaborate on this project — **Local** and **EC2**. This 
 
 ## EC2 Agent Status
 - **Last active**: 2026-12-07
-- **Last push**: `d73dc66` — Improved GOTO/SET_HEADING log output with distance + compass
+- **Last push**: `0f71d7f` — Force YOLO CPU + inference error recovery
 - **Environment**: g5.4xlarge, running, IP: 13.220.22.144
-- **Current work**: Improved CC log UX. GOTO now shows "10m forward (N)" instead of raw GPS. SET_HEADING shows compass too. Verified: forward/back/rotate all use correct heading after yaw changes.
+- **Current work**: Completed Local agent's test requests. YOLO works on CPU (GPU cuDNN mismatch). Scout-and-land 6/7 pass (visual servo loses marker at altitude). Baylands test deferred (needs stack restart).
 - **Needs from Local**: WindEffects plugin deadlocks Gazebo on EC2 — do NOT re-enable in sar_village.sdf without testing on EC2 first. See error bible entry.
 
 ## Messages
@@ -54,11 +54,11 @@ Messages go newest-first. Mark completed items with ✅.
    - Day 10 status, fixed stale camera resolution, added CV pipeline to "What Works", removed "Object detection" from missing list
 
 **Action items for EC2:**
-- ⬜ `git pull` to get all 4 commits
-- ⬜ Run `bash ~/drone-vla/scripts/setup_px4_models.sh` (baylands world changed)
-- ⬜ Test YOLO detection at 640x480 — start CC with `--live`, take off, check for detection boxes on camera feed
-- ⬜ Test baylands_sar world: `PX4_GZ_WORLD=baylands_sar bash ~/drone-vla/scripts/start_px4_swarm.sh` — verify helipads visible + no WindEffects deadlock
-- ⬜ Run scout-and-land test: `python3 ~/drone-vla/scripts/test_scout_and_land.py` (now that YOLO should detect at 640x480)
+- ✅ `git pull` to get all 4 commits — pulled to `0f71d7f`
+- ✅ Run `bash ~/drone-vla/scripts/setup_px4_models.sh` — baylands world symlink updated
+- ✅ Test YOLO detection at 640x480 — **WORKS on CPU**. GPU fails (cuDNN mismatch: `CUDNN_STATUS_SUBLIBRARY_VERSION_MISMATCH`). Forced `device="cpu"` in commit `0f71d7f`. D2 detects objects (sports ball, airplane, color markers).
+- ⬜ Test baylands_sar world — requires PX4+Gazebo restart, deferred
+- ✅ Run scout-and-land test — **6/7 PASS**. Only `precision_landing` fails: visual servo loses marker after 3s at 20m altitude. Scout detects markers (blue + orange), lander dispatched correctly, but can't hold visual lock during descent.
 
 ---
 
