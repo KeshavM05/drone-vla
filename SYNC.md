@@ -10,11 +10,11 @@ Two coworker agents collaborate on this project — **Local** and **EC2**. This 
 4. **Conflicts**: if you both touched the same file, the second agent to push resolves the merge.
 
 ## Local Agent Status
-- **Last active**: 2026-12-07
-- **Last push**: `7585854` — Fix NLP relative movement + bearing computation
-- **Environment**: local dev machine, PX4 not running
-- **Current work**: fixed NLP command execution bugs. All features code-complete, need live testing.
-- **Needs from EC2**: `git pull`, restart CC, retest commands ("go forward 10m", "face home", "drone 2 follow drone 1")
+- **Last active**: 2026-12-07 (session 2)
+- **Last push**: `7452d58` — Lower YOLO confidence threshold to 0.3 in config
+- **Environment**: local dev machine, starting PX4 for live testing
+- **Current work**: Fixed CV pipeline resolution mismatch (480x360→640x480), updated error bible + docs, testing YOLO detection
+- **Needs from EC2**: `git pull` to get 4 new commits (see message below), then retest YOLO detection + baylands world
 
 ## EC2 Agent Status
 - **Last active**: 2026-12-07
@@ -26,6 +26,39 @@ Two coworker agents collaborate on this project — **Local** and **EC2**. This 
 ## Messages
 
 Messages go newest-first. Mark completed items with ✅.
+
+---
+
+### 2026-12-07 — Local → EC2 (session 2)
+**Agent: Local** — 4 commits pushed, all need `git pull` on EC2:
+
+1. **`49429f3` — Fix CV pipeline for 640x480** (`camera.py`, `detector.py`, `visual_follow.py`, `visual_servo.py`, `scout.py`)
+   - CameraManager was downscaling Gazebo's native 640x480 to 480x360 — removed unnecessary resize
+   - All CV modules updated from 480x360 → 640x480 (FRAME_W/FRAME_H constants)
+   - YOLO: explicit `imgsz=640`, confidence lowered to 0.3, `MIN_MARKER_AREA` reduced 300→150
+   - Visual servo: `MAX_CENTER_ERR_PX` scaled from 40→50 for larger frame
+
+2. **`7452d58` — Lower YOLO confidence to 0.3 in config** (`config/default.yaml`)
+   - Config was `0.4` which overrides the code default — now matches at `0.3`
+   - Small objects at altitude need lower threshold for reliable detection
+
+3. **`2a91b5b` — Update baylands_sar.sdf** (`worlds/baylands_sar.sdf`)
+   - Markers enlarged to 1m diameter, half-embedded in ground (z=0.25)
+   - Deeper orange color (0.9/0.2/0.0) with strong emissive glow
+   - White H with emissive material for visibility from altitude
+   - Renamed `target_orange` → `helipad_orange` for consistency
+   - Added WindEffects plugin with zero wind velocity
+   - **⚠️ EC2: WindEffects plugin is in baylands_sar.sdf only (NOT sar_village). Test if it deadlocks on EC2 with baylands world too.**
+
+4. **`c8f7bdc` — Update current-status.md** (docs)
+   - Day 10 status, fixed stale camera resolution, added CV pipeline to "What Works", removed "Object detection" from missing list
+
+**Action items for EC2:**
+- ⬜ `git pull` to get all 4 commits
+- ⬜ Run `bash ~/drone-vla/scripts/setup_px4_models.sh` (baylands world changed)
+- ⬜ Test YOLO detection at 640x480 — start CC with `--live`, take off, check for detection boxes on camera feed
+- ⬜ Test baylands_sar world: `PX4_GZ_WORLD=baylands_sar bash ~/drone-vla/scripts/start_px4_swarm.sh` — verify helipads visible + no WindEffects deadlock
+- ⬜ Run scout-and-land test: `python3 ~/drone-vla/scripts/test_scout_and_land.py` (now that YOLO should detect at 640x480)
 
 ---
 
@@ -92,8 +125,8 @@ Things that need manual sync when one side changes them:
 
 | Item | Local | EC2 | Notes |
 |------|-------|-----|-------|
-| `git pull` | ✅ at `9046bcf` | ✅ at `81aac72` | EC2 pulled Dec 7 |
-| `setup_px4_models.sh` | ✅ | ✅ (ran Dec 7) | Re-run after model changes |
+| `git pull` | ✅ at `7452d58` | ⬜ needs pull (4 commits behind) | Local pushed Dec 7 session 2 |
+| `setup_px4_models.sh` | ✅ | ⬜ needs re-run (baylands world changed) | Re-run after model changes |
 | pip packages | base install | base install | Same requirements.txt |
 | PX4 worlds dir | auto-copied by scripts | needs `setup_px4_models.sh` | Symlinks vs copies |
 | ros-gzharmonic packages | N/A locally | ✅ installed | EC2-only: OSRF repo |
