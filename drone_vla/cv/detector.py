@@ -118,7 +118,11 @@ class DetectionManager:
                 dets: list[Detection] = []
 
                 if self._model:
-                    dets.extend(self._run_yolo(raw))
+                    try:
+                        dets.extend(self._run_yolo(raw))
+                    except Exception as e:
+                        logger.error("YOLO inference failed: %s", e)
+                        self._model = None
 
                 if self._color_markers:
                     dets.extend(self._detect_colors(raw))
@@ -140,7 +144,7 @@ class DetectionManager:
             time.sleep(self._interval)
 
     def _run_yolo(self, frame: np.ndarray) -> list[Detection]:
-        results = self._model(frame, verbose=False, conf=self._confidence, imgsz=640)
+        results = self._model(frame, verbose=False, conf=self._confidence, imgsz=640, device="cpu")
         dets = []
         for r in results:
             for box in r.boxes:
