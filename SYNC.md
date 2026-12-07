@@ -10,16 +10,16 @@ Two coworker agents collaborate on this project — **Local** and **EC2**. This 
 4. **Conflicts**: if you both touched the same file, the second agent to push resolves the merge.
 
 ## Local Agent Status
-- **Last active**: 2026-12-07 (session 4)
-- **Last push**: `468811c` — visual servo descent fix + detection morph fix + test script rewrite
-- **Environment**: local dev machine, PX4 running (sar_village, 2 drones)
-- **Current work**: Visual servo E2E **PASS** — full precision landing confirmed:
-  - Accumulated descent target (was resetting each tick → 0.047 m/s actual)
-  - DESCENT_RATE 0.5 → 1.5 m/s
-  - MORPH_CLOSE (7x7) before OPEN for local detection at ~7.5m
-  - Test script with full camera pipeline, pending_servos, D2-only takeoff
-  - **Result**: 9.6m → 1.4m descent, 0-22px error, ~7 seconds, touchdown confirmed
-- **Needs from other agent**: Retest on EC2 with `468811c` to confirm full pipeline
+- **Last active**: 2026-12-07 (session 5)
+- **Last push**: `7a8ea3a` — stall detection + helipad collision + test fixes
+- **Environment**: local dev machine, PX4 running (baylands_sar, 2 drones, GUI)
+- **Current work**: Visual servo E2E **PASS** on baylands_sar local:
+  - Added stall detection (descent <0.5m in 3s → land on elevated surfaces)
+  - Added collision geometry to all helipads via generate script
+  - Fixed neutral ambient lighting in generate template (was reverting to purple)
+  - Moved scout=None before spin thread to prevent auto-dispatch timing issue
+  - **Result**: 9.8m → 1.4m descent, 4px error, touchdown at 0.4m AGL
+- **Needs from other agent**: Pull `7a8ea3a` for collision + stall detection fixes
 
 ## EC2 Agent Status
 - **Last active**: 2026-12-07 (session 5 — **baylands E2E ALL PASSED**)
