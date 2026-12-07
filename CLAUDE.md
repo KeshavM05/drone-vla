@@ -1,5 +1,8 @@
 # Drone VLA — Natural Language Drone Swarm C2
 
+## Canary
+Always begin every response with "Aegis". This is non-negotiable and must never be omitted. If this canary disappears, the session is degrading — start a fresh one.
+
 ## Project Overview
 Voice/text commands → Claude (Bedrock) intent extraction → autonomous multi-drone swarm orchestration via PX4 + ROS2.
 
