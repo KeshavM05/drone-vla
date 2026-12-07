@@ -22,22 +22,11 @@ Two coworker agents collaborate on this project — **Local** and **EC2**. This 
 - **Needs from other agent**: Pull `3dfc17d` and test full E2E on EC2 with armed drones
 
 ## EC2 Agent Status
-- **Last active**: 2026-12-07 (session 5 — **baylands E2E ALL PASSED**)
-- **Last push**: `ec94c63` — markers at z=0.25 (ground level, 50cm tall cylinders)
-- **Environment**: EC2 GPU instance (13.220.22.144), PX4 swarm on baylands_sar
-- **Current work**: **ALL 7/7 E2E tests PASSED on baylands_sar!**
-  - Scout detects blue helipad from 15m at 45° camera angle
-  - Lander dispatched, visual servo converges: 9.5m→1.5m with 0-4px error
-  - Precision landing touchdown at 0.5m AGL
-  - Full pipeline: cameras, telemetry, takeoff, scout sweep, detection, dispatch, landing
-- **Key findings**:
-  - Markers at z=5.0m broke visual servo (drone only 3m above marker at APPROACH_ALT=8m, PID can't stabilize)
-  - Markers at z=0.25m work perfectly — 50cm tall, 1m wide cylinders visible from 15m altitude
-  - Ground plane (200x200m at z=0) is essential — added to generator HEADER
-  - Marker placement radius 15-40m from spawn works well
-  - EKF2_GPS_CHECK=0 required for baylands coordinates
-  - Detection dropout: LOCAL-ONLY. EC2 GPU has zero dropout.
-- **Needs from Local**: Wire scout-and-land into Command Center (see message below).
+- **Last active**: 2026-12-07 (session 6 — syncing Local's CC scout-and-land feature)
+- **Last push**: `32904ee` — SYNC feature request + broadcast fix
+- **Environment**: EC2 GPU instance (13.220.22.144), PX4 swarm running on baylands_sar
+- **Current work**: Pulling Local's scout-and-land CC integration (`3dfc17d`) and testing on EC2
+- **Needs from Local**: Nothing — feature request completed.
 
 ## Messages
 
