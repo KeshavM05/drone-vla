@@ -11,8 +11,10 @@ Build AegisSwarm: a natural language drone swarm command-and-control system usin
 **Working end-to-end:**
 - 2-drone PX4 SITL swarm with mixed cameras: drone 1 = `x500_mono_cam_45` (45° scout), drone 2 = `x500_mono_cam_down` (90° nadir lander)
 - Command Center: live telemetry, camera feeds, NL commands via Claude Bedrock, YOLO detections, Copy Logs button
-- Mission types: TAKEOFF, LAND, RTH, SEARCH, PATROL, ORBIT, FORMATION, GOTO, LOITER, SET_HEADING, PRECISION_LAND
+- Mission types: TAKEOFF, LAND, RTH, SEARCH, PATROL, ORBIT, FORMATION, GOTO, LOITER, SET_HEADING, PRECISION_LAND, FOLLOW
 - Scout-and-land coordination: 45° scout estimates marker GPS from camera geometry, dispatches nadir lander with visual servo
+- Drone following: vision-based target tracking (YOLO) with GPS fallback, configurable offset, NLP-driven ("drone 2 follow drone 1", "follow that person")
+- Gazebo wind effects: WindEffects plugin in both worlds, configurable via WIND_SPEED_X/Y/Z env vars
 - Command-driven state machine: preflight → arming → armed → in_flight → landing → landed (repeatable cycle)
 - Collision avoidance with altitude layering
 - SAR markers: `helipad_orange` + `helipad_blue` — 1m diameter, 50cm tall, half-embedded in ground, white H with emissive glow
@@ -27,11 +29,12 @@ Build AegisSwarm: a natural language drone swarm command-and-control system usin
 - Instance is currently **running** — costs ~$2.42/hr, stop when not needed
 - Launch script: `ssh ubuntu@<IP>` then `bash ~/drone-vla/scripts/ec2_launch.sh`
 
-### Still TODO (not started)
+### Still TODO
+- **Live-test all 3 new features** (code complete, need PX4 SITL running): scout-and-land E2E, wind landing, drone following
 - 3+ drone support on EC2 (untested, may need more RAM)
 - Elastic IP to avoid IP churn on stop/start
 - Real hardware integration (no gimbal — using fixed 45° camera angle)
-- End-to-end test of scout-and-land (fly scout over markers, verify lander dispatches)
+- PID tuning under wind (may need to adjust gains in visual_servo.py and visual_follow.py)
 
 **Build/test status:** No formal test suite. Verification is manual: start the swarm, open the CC, issue commands. Last verified: Dec 5, both local and EC2.
 
@@ -43,7 +46,10 @@ scripts/start_px4_swarm.sh         — Swarm launcher: DRONE_MODELS env for per-
 scripts/ec2_launch.sh              — Full EC2 stack: swap + Xorg + Gazebo + drones + bridges + CC
 scripts/ec2_setup.sh               — One-time EC2 provisioning (PX4, ROS2, Gazebo, DCV)
 scripts/setup_px4_models.sh        — Symlink custom models + worlds into PX4-Autopilot
-scripts/generate_baylands_sar.py   — Generates baylands_sar.sdf with random markers, copies to PX4 worlds dir
+scripts/generate_baylands_sar.py   — Generates baylands_sar.sdf with random markers + wind, copies to PX4 worlds dir
+scripts/test_scout_and_land.py     — E2E test: scout detection → lander dispatch → visual servo landing
+scripts/test_wind_landing.py       — Wind landing test: precision land under wind, measures PID performance
+scripts/test_drone_follow.py       — Follow test: leader waypoints + follower tracking, reports separation
 models/x500_mono_cam_45/           — Custom 45° forward-down scout camera model
 models/x500_mono_cam_down/         — Custom nadir (90°) lander camera model
 drone_vla/web/app.py               — FastAPI backend, WebSocket bridge, MJPEG streaming
@@ -53,8 +59,9 @@ drone_vla/flight/swarm_node.py     — SwarmManager: state machine, scout-and-la
 drone_vla/flight/px4_drone.py      — PX4Drone: single-drone offboard control, arming_state defaults to 0
 drone_vla/cv/scout.py              — ScoutCoordinator: 45° camera pixel → ground-plane GPS estimate
 drone_vla/cv/visual_servo.py       — PID visual servoing for precision landing on colored markers
+drone_vla/cv/visual_follow.py      — Vision-based target following (PID camera tracking + GPS fallback)
 drone_vla/cv/detector.py           — YOLO + HSV color detection pipeline
-drone_vla/nlp/intent_parser.py     — Claude Bedrock NLP: text → MissionCommand JSON
+drone_vla/nlp/intent_parser.py     — Claude Bedrock NLP: text → MissionCommand JSON (14 mission types)
 worlds/sar_village.sdf             — SAR village world (markers updated: helipad_orange, 1m, half-embedded)
 worlds/baylands_sar.sdf            — Baylands world (regenerated each launch, random marker positions)
 guides/ec2-remote-sim.md           — EC2 setup guide with all bugs/fixes documented
@@ -90,6 +97,14 @@ docs/plan/current-status.md        — Living status snapshot
   - `docs/guides/command-center.md` — updated camera performance section
   - `docs/plan/daily-log.md` — added Day 8 entry
   - `docs/plan/current-status.md` — added Dec 5 EC2 section
+
+### Local agent feature commits (Dec 7):
+
+- `a29aa2e` — Update all 16 docs to reflect current project state (complete rewrite of 7 docs)
+- `9ad1242` — Add scout-and-land E2E test script
+- `7c0222f` — Add Gazebo wind effects: WindEffects plugin, WIND_SPEED_X/Y/Z env vars, test script
+- `3dbb3a6` — Implement FOLLOW mission type: GPS-based drone following, NLP support, test script
+- `6c0075d` — Add vision-based following: VisualFollower PID camera tracking with GPS fallback
 
 ### Housekeeping commits (Dec 6-7):
 
@@ -153,7 +168,8 @@ docs/plan/current-status.md        — Living status snapshot
 - ~~EC2 repo synced~~ — `git pull` on EC2 at `67b36f9`, setup_px4_models.sh run
 
 **Next:**
-1. Stop the EC2 instance if not actively testing (it's running and costing $2.42/hr): `aws ec2 stop-instances --instance-ids i-0005c4f8965277c95 --region us-east-1`
-2. Test scout-and-land end-to-end: start 2-drone swarm with mixed models (drone 1 = 45° scout, drone 2 = nadir lander), fly drone 1 over markers, verify it detects and dispatches drone 2 to land
-3. Consider attaching an elastic IP to avoid IP churn, or build the IP lookup into the launch workflow
-4. Consider terminating the stopped g5.2xlarge instance (i-0345149fd2cdea183) to stop EBS charges
+1. **Live-test scout-and-land**: `bash ~/drone-vla/scripts/start_px4_swarm.sh` then `python3 ~/drone-vla/scripts/test_scout_and_land.py` — first real E2E test of the detection → GPS estimate → dispatch → visual servo → landing pipeline
+2. **Live-test wind landing**: Generate with wind `WIND_SPEED_X=3 WIND_SPEED_Y=2 python3 ~/drone-vla/scripts/generate_baylands_sar.py ~/drone-vla/worlds`, start with baylands `PX4_GZ_WORLD=baylands_sar bash ~/drone-vla/scripts/start_px4_swarm.sh`, then `python3 ~/drone-vla/scripts/test_wind_landing.py`
+3. **Live-test drone following**: `python3 ~/drone-vla/scripts/test_drone_follow.py` — verify vision-based tracking + GPS fallback
+4. **Tune PID if needed**: visual_follow.py FollowPID (kp=0.4, ki=0.01, kd=0.1) and visual_servo.py PIDState (kp=0.6, ki=0.02, kd=0.15) may need adjustment under wind
+5. Consider elastic IP or terminating stopped g5.2xlarge (i-0345149fd2cdea183) to stop EBS charges
