@@ -584,6 +584,51 @@ New schema fields: `relative_direction`, `relative_distance_m`, `face_target`, `
 
 ---
 
+### Camera Bridges Die on baylands_sar World (Day 10)
+
+**Symptom:** `start_px4_swarm.sh` reports "Camera bridges: 2" but no ROS2 camera topics appear. `pgrep ros_gz_image` shows no processes. E2E test fails at camera_discovery.
+
+**Root cause:** The baylands terrain model is downloaded from Fuel on first use and takes significantly longer to load than sar_village. The start script's camera bridge section (lines 120-138) runs `gz topic -l | grep imager` before the cameras are ready. The retry loop (3 attempts, 10s each) isn't long enough for baylands initial download. Bridges start, find no Gazebo topic to subscribe to, and exit silently.
+
+**Fix:** Start camera bridges manually after confirming Gazebo has the camera topics:
+```bash
+gz topic -l | grep imager  # verify topics exist first
+ros2 run ros_gz_image image_bridge "$TOPIC"  # one per camera, in separate terminals
+```
+Longer-term: increase retry delay or add a `gz topic -l | grep -q imager` guard loop in the start script.
+
+---
+
+### Drone 1 EKF GPS Convergence Failure on baylands (Day 10)
+
+**Symptom:** Drone 1 fails to arm on baylands_sar world. `xy_valid: false`, `heading_good_for_control: false`. Drone 2 arms and flies normally. GPS shows fix_type=3, satellites_used=10 for both drones.
+
+**Root cause:** Drone 1 is the instance that starts Gazebo itself (`PX4_SIM_MODEL=gz_x500_mono_cam_45`), so it boots simultaneously with the physics engine and GPS simulation. The EKF never converges to GPS (`cs_gnss_pos: false`) despite valid GPS fix — likely a timing race where the EKF starts before Gazebo's GPS plugin produces consistent data. Drone 2 connects to already-running Gazebo (`PX4_GZ_STANDALONE=1`) so its EKF sees stable GPS from the start.
+
+**Workaround:** None reliable yet. Sometimes a full PX4 restart fixes it. May need longer EKF warmup, or PX4 EKF params (`EKF2_GPS_DELAY`, `EKF2_REQ_GPS_H`) tuned for baylands. Investigate whether increasing the sleep between drone 1 start and drone 2 spawn helps drone 1's EKF.
+
+---
+
+### YOLO Detecting Drone Shadow as Objects (Day 10)
+
+**Symptom:** Nadir camera (90-degree down) YOLO detections show "airplane 45%" or "sports ball 32%" when looking at the ground. No actual objects present — the drone's own shadow on flat terrain triggers false positives.
+
+**Root cause:** YOLOv8n's COCO-trained model interprets the drone's cross-shaped shadow as airplane/bird/sports ball class. The nadir camera sees the shadow directly below when the sun angle creates a distinct silhouette on flat terrain (baylands is especially flat).
+
+**Fix (commit `a679ea8`):** Added `YOLO_RELEVANT_CLASSES` whitelist in `detector.py`: `{"person", "car", "truck", "boat", "backpack", "suitcase"}`. YOLO detections for classes outside this set are silently dropped. Color marker detection (HSV pipeline) is unaffected — it handles helipad detection independently.
+
+---
+
+### Detection Dropout at 7.5m is LOCAL-ONLY (Day 10)
+
+**Symptom:** Orange/blue marker detection drops to zero at ~7.5m altitude on local 16GB dev machine (headless Gazebo, CPU rendering). Previously thought to be a universal altitude threshold bug.
+
+**Root cause:** EC2 GPU testing (g5.4xlarge, A10G) showed zero detection dropout from 9.9m down to 4.8m with continuous 0-4px centering error. The dropout is specific to CPU-rendered Gazebo frames on the local machine — GPU rendering produces cleaner color boundaries at the helipad's white H / colored pad interface. The MORPH_CLOSE fix (commit `468811c`) helps locally but is a no-op on EC2 where it already works.
+
+**Decision:** Demo targets EC2 GPU instance. Local detection dropout is a development-environment artifact, not a pipeline bug.
+
+---
+
 ## Quick Reference: Diagnostic Order
 
 When something's broken, check in this order:

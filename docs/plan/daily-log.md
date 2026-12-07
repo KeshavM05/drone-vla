@@ -8,6 +8,16 @@ tags:
 ---
 # Daily Log
 
+## Dec 7, 2026 - Day 10 Session 5 (EC2 Agent — Baylands Switch + E2E Verification)
+
+**Plan:** Verify all fixes on EC2 GPU instance, switch to baylands_sar world, run full E2E test.
+**Actual:** (1) Ran scout-and-land E2E on sar_village: **6/7 PASS** — precision_landing failed on timeout only (4.8m after 120s), NOT detection dropout. Detection was perfect on EC2 GPU: 0-4px error continuously from 9.9m to 4.8m. Confirmed detection dropout is LOCAL-ONLY. (2) Verified NLP commands on EC2 via Command Center WebSocket: takeoff, goto ("drone 1 go forward 10m"), heading ("drone 2 face east"), land — all parsed at 99% confidence. (3) Added YOLO_RELEVANT_CLASSES whitelist to filter drone shadow false positives (airplane/sports ball from nadir camera). (4) Switched default world from sar_village to baylands_sar (commit `031bde0` by Local agent). (5) Launched baylands on EC2 — camera bridges died (Fuel download delay), fixed manually. Drone 1 EKF GPS convergence failure (`xy_valid: false`) blocked takeoff; drone 2 flew fine at 20m. (6) Pulled Local agent's descent rate fix (commit `468811c`) on EC2.
+**Blocked by:** Baylands terrain causes two issues: (a) camera bridge timing — bridges start before Fuel model downloads, find no topics, exit silently; (b) drone 1 EKF never converges to GPS on baylands (timing race with Gazebo startup). Both need investigation.
+**Decision:** Baylands-only from now on (user directive). Detection dropout is local-only — demo targets EC2 GPU. YOLO shadow filter via class whitelist.
+**Commits:** `142be3d` (SYNC.md E2E results), `a679ea8` (YOLO filter + debug script fix)
+**Next:** Fix baylands EKF convergence for drone 1. Fix camera bridge timing for heavy worlds. Rerun full 7/7 E2E on baylands.
+**Hours:** 2h
+
 ## Dec 7, 2026 - Day 10 Session 4 (Local Agent — Precision Landing E2E PASS)
 
 **Plan:** Fix visual servo descent rate bug (identified by EC2 agent), test full precision landing E2E.
