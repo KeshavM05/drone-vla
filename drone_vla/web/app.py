@@ -343,6 +343,8 @@ class SwarmBridge:
 
         if not self._swarm._scout_event_cb:
             self._swarm.on_scout_event(self._handle_scout_event)
+        if self._vision and self._camera:
+            self._swarm.on_scout_confirm(self._handle_scout_confirm)
 
         alt = cmd.altitude_agl_m or 15.0
         paths = plan_area_search(cmd.search_polygon, 1, alt, cmd.overlap_pct or 20.0)
@@ -361,9 +363,10 @@ class SwarmBridge:
             f"SCOUT SWEEP: D{scout_id} → {n_wps} waypoints at {alt:.0f}m, D2 on standby",
             "scout",
         )
+        vision_mode = "Vision-confirmed" if (self._vision and self._camera) else "auto"
         self.add_log(
             "info",
-            "Scout-and-land pipeline ACTIVE — markers auto-dispatch lander",
+            f"Scout-and-land pipeline ACTIVE — {vision_mode} dispatch",
             "scout",
         )
 
@@ -391,6 +394,56 @@ class SwarmBridge:
                 f"({data.lat:.6f}, {data.lon:.6f}) — approach → servo → land",
                 "scout",
             )
+
+    def _handle_scout_confirm(self, sighting):
+        """Vision-confirm a scout sighting before dispatching lander."""
+        import asyncio as _aio
+
+        async def _confirm():
+            scout_id = self._swarm.scout.scout_id if self._swarm.scout else 1
+            frame = self._camera.get_frame(scout_id) if self._camera else None
+            if not frame or not self._vision:
+                self._swarm._dispatch_lander(sighting)
+                return
+
+            self.add_log(
+                "info",
+                f"Verifying {sighting.color} sighting via Claude Vision...",
+                "scout",
+            )
+            try:
+                prompt = (
+                    f"Is there a {sighting.color} helipad or landing marker visible "
+                    f"in this aerial drone image? Answer YES or NO in one word, "
+                    f"then one sentence describing what you see."
+                )
+                description = await self._vision.aanalyze_jpeg(frame, prompt=prompt)
+                first_word = description.strip().split()[0].upper().rstrip(".,!")
+                if first_word == "YES":
+                    self.add_log(
+                        "info",
+                        f"Vision CONFIRMED: {sighting.color} helipad — {description[:80]}",
+                        "scout",
+                    )
+                    self._swarm._dispatch_lander(sighting)
+                else:
+                    self.add_log(
+                        "warning",
+                        f"Vision REJECTED sighting — {description[:80]}",
+                        "scout",
+                    )
+            except Exception as e:
+                self.add_log(
+                    "warning",
+                    f"Vision check failed ({e}), dispatching anyway",
+                    "scout",
+                )
+                self._swarm._dispatch_lander(sighting)
+
+        if self._loop and self._loop.is_running():
+            _aio.run_coroutine_threadsafe(_confirm(), self._loop)
+        else:
+            self._swarm._dispatch_lander(sighting)
 
     @staticmethod
     def _gps_distance(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
