@@ -184,6 +184,8 @@ The Command Center integrates the full scout-and-land pipeline. When an `area_se
 
 All scout events (sightings, lander dispatches) are logged to the WebSocket feed in real time with source `scout`. The scout pipeline is disabled by default and only activates on `area_search` commands.
 
+**Vision Confirmation**: When Claude Vision and camera are both available, detected markers are sent to Claude for verification before dispatching the lander. The scout grabs a camera frame and asks Claude "is there a [color] helipad?" — dispatches only on YES, logs rejection otherwise. Falls back to auto-dispatch if Vision is unavailable.
+
 | Command | What Happens |
 |---------|-------------|
 | "search the area for survivors" | D1 sweeps grid, D2 auto-lands on detected markers |
