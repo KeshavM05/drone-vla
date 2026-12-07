@@ -23,8 +23,9 @@ AegisSwarm: Natural language drone swarm command and control. PX4 SITL + Gazebo 
 - [Command Center](./guides/command-center.md) — Web dashboard: fleet status, map, cameras, NLP commands
 - [Disk Management](./guides/disk-management.md) — PX4 log cleanup and disk space rules
 - [Error Bible](./guides/error-bible.md) — Every non-obvious bug hit during development: symptoms, root causes, fixes
-- [EC2 Remote Sim](/guides/ec2-remote-sim) — GPU instance setup, launch script, DCV remote desktop
-- [Environment Sync](/guides/env-sync) — Keeping local and EC2 environments in parity
+- [EC2 Remote Sim](./guides/ec2-remote-sim.md) — GPU instance setup, launch script, DCV remote desktop
+- [EC2 Error Bible](./guides/ec2-error-bible.md) — EC2-specific troubleshooting: 15 issues across 7 phases
+- [Environment Sync](./guides/env-sync.md) — Keeping local and EC2 environments in parity
 
 ## API Reference
 

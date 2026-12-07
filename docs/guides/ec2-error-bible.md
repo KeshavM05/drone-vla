@@ -13,6 +13,8 @@ Every problem hit getting AegisSwarm (PX4 + Gazebo Harmonic + ROS2 + Command Cen
 
 This took ~8 hours across Dec 4-7, 2026 to debug. Don't repeat it.
 
+For the full project-wide error bible (including local dev issues), see the [Error Bible](./error-bible).
+
 ---
 
 ## Phase 1: Instance Provisioning

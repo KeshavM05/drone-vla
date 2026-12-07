@@ -1,5 +1,5 @@
 ---
-title: "Environment Sync: Local ↔ EC2"
+title: "Environment Sync: Local <-> EC2"
 description: Living doc tracking differences between local and EC2 environments, what needs syncing after changes
 tags:
   - guide
@@ -7,7 +7,7 @@ tags:
   - sync
   - deployment
 ---
-# Environment Sync: Local ↔ EC2
+# Environment Sync: Local <-> EC2
 
 Living document tracking what's different between the local dev machine and the EC2 GPU instance. When either agent makes a change, check here to see if the other environment needs it.
 
@@ -15,9 +15,9 @@ Living document tracking what's different between the local dev machine and the 
 
 The repo is the single source of truth. Both environments track `master`.
 
-**Local → EC2:** Commit and push locally, then on EC2: `cd ~/drone-vla && git pull && bash ~/drone-vla/scripts/setup_px4_models.sh`
+**Local to EC2:** Commit and push locally, then on EC2: `cd ~/drone-vla && git pull && bash ~/drone-vla/scripts/setup_px4_models.sh`
 
-**EC2 → Local:** Commit and push on EC2, then locally: `git pull && bash ~/drone-vla/scripts/setup_px4_models.sh`
+**EC2 to Local:** Commit and push on EC2, then locally: `git pull && bash ~/drone-vla/scripts/setup_px4_models.sh`
 
 **After syncing models or worlds:** Always re-run `setup_px4_models.sh` — it symlinks `models/` and `worlds/` into PX4-Autopilot so Gazebo can find them.
 
@@ -25,7 +25,7 @@ The repo is the single source of truth. Both environments track `master`.
 
 | Component | Local | EC2 | Notes |
 |-----------|-------|-----|-------|
-| Repo commit | `43dd561` | `67b36f9` | EC2 may be behind — run `git pull` |
+| Repo commit | `9886ae7` | needs pull | EC2 may be behind — run `git pull` |
 | Custom models in PX4 | Symlinked | Symlinked | via `setup_px4_models.sh` |
 | World files in PX4 | Symlinked | Symlinked | via `setup_px4_models.sh` |
 | gzharmonic bridge packages | Installed | Installed | `ros-humble-ros-gzharmonic-image` |
@@ -52,7 +52,7 @@ These are environment-specific and can't be synced via `git pull`:
 - Synced EC2 repo to `67b36f9`, ran setup script
 
 ### Dec 5 — EC2 full stack bring-up
-- EC2 upgraded from g5.2xlarge → g5.4xlarge
+- EC2 upgraded from g5.2xlarge to g5.4xlarge
 - Installed gzharmonic bridge packages on EC2
 - Fixed camera topic discovery (committed, auto-syncs via git)
 
@@ -64,6 +64,6 @@ These are environment-specific and can't be synced via `git pull`:
 
 | Item | Direction | Status | Notes |
 |------|-----------|--------|-------|
-| Wind plugin for Gazebo | Local first | Not started | Need to add wind to world SDF — both envs need it |
-| FOLLOW mission type | Local first | Not started | Code change, syncs via git |
-| New NLP prompts | Local first | Not started | Intent parser updates, syncs via git |
+| Wind plugin for Gazebo | Local first | Code done | Need EC2 to `git pull` |
+| FOLLOW mission type | Local first | Code done | Need EC2 to `git pull` |
+| NLP architecture fix | Local first | Code done | LLM intent-only, Python computes GPS |

@@ -64,9 +64,12 @@ drone_vla/cv/detector.py           — YOLO + HSV color detection pipeline
 drone_vla/nlp/intent_parser.py     — Claude Bedrock NLP: text → MissionCommand JSON (14 mission types)
 worlds/sar_village.sdf             — SAR village world (markers updated: helipad_orange, 1m, half-embedded)
 worlds/baylands_sar.sdf            — Baylands world (regenerated each launch, random marker positions)
-guides/ec2-remote-sim.md           — EC2 setup guide with all bugs/fixes documented
+docs/guides/ec2-remote-sim.md      — EC2 setup guide with all bugs/fixes documented
+docs/guides/ec2-error-bible.md     — EC2-specific troubleshooting (15 issues, 7 phases)
+docs/guides/error-bible.md         — Comprehensive error bible (25+ issues, all environments)
+docs/guides/env-sync.md            — Local ↔ EC2 environment sync tracking
 docs/guides/command-center.md      — Command Center feature docs + API reference
-docs/plan/daily-log.md             — Daily build journal (Day 1–8)
+docs/plan/daily-log.md             — Daily build journal (Day 1–9)
 docs/plan/current-status.md        — Living status snapshot
 ```
 
@@ -93,7 +96,7 @@ docs/plan/current-status.md        — Living status snapshot
 - `e722f5e` — Fix camera topic discovery matching theora/compressed variants
   - `scripts/start_command_center.py:35` — changed `"imager/image" in t` to `t.endswith("imager/image")`
 - `7f27f69` — Document EC2 full stack bring-up: bugs, fixes, g5.4xlarge sizing
-  - `guides/ec2-remote-sim.md` — full rewrite with g5.4xlarge, dynamic IP, 5 critical bugs/fixes
+  - `docs/guides/ec2-remote-sim.md` — full rewrite with g5.4xlarge, dynamic IP, 5 critical bugs/fixes
   - `docs/guides/command-center.md` — updated camera performance section
   - `docs/plan/daily-log.md` — added Day 8 entry
   - `docs/plan/current-status.md` — added Dec 5 EC2 section

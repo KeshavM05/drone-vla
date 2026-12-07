@@ -36,8 +36,7 @@ models/           — Custom Gazebo drone models (x500_mono_cam_45, x500_mono_ca
 worlds/           — Custom Gazebo worlds (sar_village, baylands_sar)
 ros2_ws/          — ROS2 workspace with px4_msgs (source this for ROS2)
 tests/            — pytest tests
-docs/             — OpenKnowledge documentation
-guides/           — Operational guides (EC2 remote sim)
+docs/             — OpenKnowledge documentation (all guides, error bibles, API ref, planning)
 ```
 
 ## Commands
@@ -164,7 +163,7 @@ This machine has a 149 GB partition that fills up fast. Every agent working in t
 
 ### Setting up a new EC2 instance
 1. Run `scripts/ec2_setup.sh` for base install (PX4, ROS2, Gazebo, DCV)
-2. Install gzharmonic bridge packages from OSRF repo (see `guides/ec2-remote-sim.md`)
+2. Install gzharmonic bridge packages from OSRF repo (see `docs/guides/ec2-remote-sim.md`)
 3. Run `scripts/setup_px4_models.sh` to symlink models + worlds into PX4
 4. Test with `scripts/ec2_launch.sh`
 
@@ -176,7 +175,7 @@ These are non-obvious bugs in PX4 v1.16 SITL that cost hours to debug:
 - **Force-arm (param2=21196)**: Needed in SITL because `pre_flight_checks_pass: false` even after disabling check params.
 - **Multi-drone spawning**: Drone 1 starts Gazebo (`PX4_SIM_MODEL=gz_x500_mono_cam_45`). Drones 2+ need `PX4_GZ_STANDALONE=1` + `PX4_GZ_MODEL_NAME`. Must spawn model via `gz service` BEFORE PX4 instance. 8s sleep between spawns.
 - **Flight logs eat disk**: 3 idle drones = 27+ GB in hours. `SDLOG_MODE=-1` disables logging. Kill processes BEFORE deleting files (open file descriptors hold disk).
-- **Full error bible**: See `guides/ec2-error-bible.md` for all 15 known issues with symptoms, root causes, and fixes.
+- **Full error bible**: See `docs/guides/error-bible.md` (all issues) and `docs/guides/ec2-error-bible.md` (EC2-specific) for symptoms, root causes, and fixes.
 
 ## Multi-Agent Coordination
 Two agents work on this project as coworkers — **Local** and **EC2**. Both run on the local dev machine, but the EC2 agent has SSH access to the EC2 GPU sim instance. They coordinate via `SYNC.md` in the repo root.
