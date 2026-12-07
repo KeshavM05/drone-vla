@@ -34,6 +34,6 @@ ros2:
 detection:
   enabled: true
   yolo_model: "yolov8n.pt"
-  confidence: 0.4
+  confidence: 0.3
   inference_interval: 0.2
   color_markers: true
