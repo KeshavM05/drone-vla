@@ -26,7 +26,8 @@ MIN_DIST_BETWEEN = 20
 NUM_ORANGE = 2
 NUM_BLUE = 2
 RADIUS = 0.5  # 1m diameter — larger for visibility from altitude
-HEIGHT = 0.5  # 50cm tall cylinder, sits half-embedded in terrain
+HEIGHT = 0.5  # 50cm tall cylinder
+MARKER_Z = 2.0  # above terrain (baylands has varying terrain height)
 
 
 def random_point():
@@ -127,7 +128,7 @@ def orange_marker(idx, x, y):
     return f"""\
     <model name="helipad_orange_{idx}">
       <static>true</static>
-      <pose>{x:.1f} {y:.1f} {h2:.2f} 0 0 0</pose>
+      <pose>{x:.1f} {y:.1f} {MARKER_Z:.2f} 0 0 0</pose>
       <link name="link">
         <visual name="pad">
           <geometry><cylinder><radius>{RADIUS}</radius><length>{h}</length></cylinder></geometry>
@@ -162,7 +163,7 @@ def blue_helipad(idx, x, y):
     return f"""\
     <model name="helipad_blue_{idx}">
       <static>true</static>
-      <pose>{x:.1f} {y:.1f} {h2:.2f} 0 0 0</pose>
+      <pose>{x:.1f} {y:.1f} {MARKER_Z:.2f} 0 0 0</pose>
       <link name="link">
         <visual name="pad">
           <geometry><cylinder><radius>{RADIUS}</radius><length>{h}</length></cylinder></geometry>
