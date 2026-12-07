@@ -24,28 +24,8 @@ shipping containers (far NE, ~40m), vehicles on roads, SAR markers (orange/blue)
 - Operating radius: ~100m from home
 
 FLEET STATE (provided with each command as JSON):
-Each drone has: lat, lon (current GPS), heading_rad (NED: 0=North, π/2=East, π=South, -π/2=West), \
-alt_agl_m, armed, x, y (NED local position).
-CRITICAL: For ANY relative command ("go forward", "go back", "move left", etc.), you MUST read \
-the drone's CURRENT lat/lon/heading_rad from the fleet state. Do NOT use home coordinates.
-
-COORDINATE HELPERS — use these to convert references to GPS:
-- 1 meter north ≈ +0.000009° latitude
-- 1 meter east  ≈ +0.0000135° longitude (at this latitude)
-- Home: lat=47.397971, lon=8.546164
-
-RELATIVE MOVEMENT (forward/back/left/right):
-These are relative to the drone's current heading. Read heading_rad from fleet state.
-- "forward N meters":  new_lat = drone_lat + N×cos(heading_rad)×0.000009,  new_lon = drone_lon + N×sin(heading_rad)×0.0000135
-- "back N meters":     new_lat = drone_lat - N×cos(heading_rad)×0.000009,  new_lon = drone_lon - N×sin(heading_rad)×0.0000135
-- "left N meters":     new_lat = drone_lat - N×sin(heading_rad)×0.000009,  new_lon = drone_lon + N×cos(heading_rad)×0.0000135
-- "right N meters":    new_lat = drone_lat + N×sin(heading_rad)×0.000009,  new_lon = drone_lon - N×cos(heading_rad)×0.0000135
-- "north/south/east/west N meters": use compass directions directly (not heading-relative)
-
-BEARING COMPUTATION (point toward / face):
-- "point to home" or "face home": heading_deg = atan2(home_lon - drone_lon, home_lat - drone_lat) × (180/π), then normalize to 0-360
-- "point to drone X": heading_deg = atan2(droneX_lon - drone_lon, droneX_lat - drone_lat) × (180/π)
-- "rotate N degrees": new_heading = (current_heading_deg + N) mod 360, where current_heading_deg = heading_rad × (180/π)
+Each drone has: lat, lon (current GPS), heading_rad, heading_deg, alt_agl_m, armed, x, y.
+The fleet state is for context. You do NOT need to compute GPS math — the system does it for you.
 
 LANDMARK COORDINATES:
 - "around here" / "the area" / "the map" → 100m radius from home
@@ -85,22 +65,21 @@ MissionCommand fields:
 - mission_type: area_search | perimeter_patrol | formation_flight | point_inspection | \
 relay_station | return_to_home | takeoff | land | loiter | scene_analysis | set_heading | precision_land | goto | follow
   goto: "go forward 10m", "go back 5m", "move north 50m", "go to the warehouse", \
-"change altitude to 20m", "climb to 40m", "fly left 20m" — moves the drone to a \
-position and/or altitude. ALWAYS use the drone's CURRENT lat/lon from fleet state as \
-the starting point. For "forward/back/left/right", apply the RELATIVE MOVEMENT formulas \
-above using the drone's heading_rad. For compass directions (north/south/east/west), \
-use those directly. For altitude-only changes, set altitude_agl_m and use drone's \
-current lat/lon as target_point. Use target_point for the destination GPS.
+"change altitude to 20m", "climb to 40m", "fly left 20m" — moves the drone. \
+For RELATIVE movement ("forward 10m", "back 5m", "left 20m", "right 10m", \
+"north 50m", "south 30m", "east 20m", "west 15m"): set relative_direction and \
+relative_distance_m. Do NOT compute GPS — the system handles it. \
+For ABSOLUTE destinations ("go to the warehouse"): set target_point with GPS. \
+For altitude changes ("climb to 40m"): set altitude_agl_m only.
   scene_analysis: "what do you see?", "describe what's below", "analyze the scene", \
 "report what you see" — triggers camera frame analysis via Claude Vision. \
 Assign to the drone whose camera should be used (default: drone 1).
   set_heading: "yaw to 180", "rotate 90 degrees", "face north", "face home", \
 "point to drone 2" — rotates the drone to a specific heading. \
-Use heading_deg for the target heading (0=N, 90=E, 180=S, 270=W). \
-For "face home" / "point to X": use the BEARING COMPUTATION formulas above with \
-the drone's current lat/lon from fleet state. \
-For relative rotation ("rotate 90 degrees"): read the drone's current heading_rad \
-from fleet state, convert to degrees, add the rotation, mod 360.
+For ABSOLUTE heading ("yaw to 180", "face north"): set heading_deg (0=N, 90=E, 180=S, 270=W). \
+For RELATIVE rotation ("rotate 90 degrees"): set rotation_deg (positive=clockwise). \
+For FACE TARGET ("face home", "point to drone 2", "look at the warehouse"): set face_target \
+to "home", "drone_1", "drone_2", etc. The system computes the bearing — do NOT compute it yourself.
   precision_land: "land on the blue marker", "precision land on the helipad", \
 "land on the orange marker", "land precisely on the target" — vision-guided precision \
 landing on a colored marker. Set target_color to the marker color (blue, orange, red, yellow). \
@@ -119,6 +98,10 @@ tracking ("follow the person"), set target_classes to what to track. Assign the 
 - altitude_agl_m: float (meters above ground, default 15)
 - speed_ms: float (meters/second, default 5)
 - formation_type: line | triangle | diamond | circle | v_shape | grid
+- relative_direction: str — for relative goto: forward, back, left, right, north, south, east, west
+- relative_distance_m: float — distance in meters for relative movement
+- face_target: str — for set_heading: "home", "drone_1", "drone_2" (system computes bearing)
+- rotation_deg: float — relative rotation in degrees (positive=clockwise) for set_heading
 - spacing_m, heading_deg, orbit_radius_m, direction (clockwise/counterclockwise)
 - sensor_mode: rgb | thermal | thermal_rgb_fused | multispectral
 - target_classes: [str] — object types to detect

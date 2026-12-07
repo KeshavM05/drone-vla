@@ -198,21 +198,23 @@ class SwarmBridge:
             alt = cmd.altitude_agl_m or 20.0
             for did in drone_ids:
                 drone = next((d for d in self._swarm.drones if d.id == did), None)
-                if drone and drone.pos.valid:
-                    lat = cmd.target_point.lat if cmd.target_point else drone.pos.lat
-                    lon = cmd.target_point.lon if cmd.target_point else drone.pos.lon
-                    self._swarm.assign_gps_waypoints(did, [(lat, lon, alt)])
-            dest = f"({cmd.target_point.lat:.6f}, {cmd.target_point.lon:.6f})" if cmd.target_point else "current pos"
-            self.add_log("info", f"GOTO: drones {drone_ids} → {dest} at {alt:.0f}m", "executor")
+                if not drone or not drone.pos.valid:
+                    continue
+                lat, lon = self._resolve_goto_target(cmd, drone)
+                self._swarm.assign_gps_waypoints(did, [(lat, lon, alt)])
+                self.add_log("info", f"GOTO: D{did} → ({lat:.6f}, {lon:.6f}) at {alt:.0f}m", "executor")
             return {"type": "goto", "drones": drone_ids, "altitude_m": alt}
 
         if mt == MissionType.SET_HEADING:
             drone_ids = cmd.assignment.drone_ids or [1]
-            heading = cmd.heading_deg or 0.0
             for did in drone_ids:
+                drone = next((d for d in self._swarm.drones if d.id == did), None)
+                if not drone or not drone.pos.valid:
+                    continue
+                heading = self._resolve_heading(cmd, drone)
                 self._swarm.command_yaw(did, heading)
-            self.add_log("info", f"SET_HEADING: drones {drone_ids} → {heading:.0f}°", "executor")
-            return {"type": "set_heading", "drones": drone_ids, "heading_deg": heading}
+                self.add_log("info", f"SET_HEADING: D{did} → {heading:.0f}°", "executor")
+            return {"type": "set_heading", "drones": drone_ids}
 
         if mt == MissionType.PRECISION_LAND:
             drone_id = (cmd.assignment.drone_ids or [1])[0]
@@ -300,6 +302,72 @@ class SwarmBridge:
                 heading_deg=math.degrees(t.get("heading_rad", 0.0)),
                 speed_ms=math.sqrt(t.get("vx", 0) ** 2 + t.get("vy", 0) ** 2),
             )
+
+    def _resolve_goto_target(self, cmd: MissionCommand, drone) -> tuple[float, float]:
+        """Compute target GPS from command — handles relative and absolute movement."""
+        from drone_vla.flight.geo import offset_gps
+
+        if cmd.relative_direction and cmd.relative_distance_m:
+            d = cmd.relative_distance_m
+            heading = drone.pos.heading_rad
+            direction = cmd.relative_direction.lower()
+
+            if direction == "forward":
+                north = d * math.cos(heading)
+                east = d * math.sin(heading)
+            elif direction == "back":
+                north = -d * math.cos(heading)
+                east = -d * math.sin(heading)
+            elif direction == "left":
+                north = d * math.cos(heading - math.pi / 2)
+                east = d * math.sin(heading - math.pi / 2)
+            elif direction == "right":
+                north = d * math.cos(heading + math.pi / 2)
+                east = d * math.sin(heading + math.pi / 2)
+            elif direction == "north":
+                north, east = d, 0
+            elif direction == "south":
+                north, east = -d, 0
+            elif direction == "east":
+                north, east = 0, d
+            elif direction == "west":
+                north, east = 0, -d
+            else:
+                north, east = d, 0
+
+            return offset_gps(drone.pos.lat, drone.pos.lon, north, east)
+
+        if cmd.target_point:
+            return cmd.target_point.lat, cmd.target_point.lon
+
+        return drone.pos.lat, drone.pos.lon
+
+    def _resolve_heading(self, cmd: MissionCommand, drone) -> float:
+        """Compute target heading in degrees — handles face_target, rotation, and absolute."""
+        if cmd.face_target:
+            target = cmd.face_target.lower().strip()
+            cos_lat = math.cos(math.radians(drone.pos.lat))
+            if target == "home":
+                dn = (self._swarm.home_lat - drone.pos.lat) * 111320
+                de = (self._swarm.home_lon - drone.pos.lon) * 111320 * cos_lat
+                bearing = math.degrees(math.atan2(de, dn))
+                return bearing % 360
+            for other in self._swarm.drones:
+                if f"drone_{other.id}" in target or f"drone {other.id}" in target or str(other.id) in target:
+                    if other.pos.valid and other.id != drone.id:
+                        dn = (other.pos.lat - drone.pos.lat) * 111320
+                        de = (other.pos.lon - drone.pos.lon) * 111320 * cos_lat
+                        bearing = math.degrees(math.atan2(de, dn))
+                        return bearing % 360
+
+        if cmd.rotation_deg is not None:
+            current = math.degrees(drone.pos.heading_rad)
+            return (current + cmd.rotation_deg) % 360
+
+        if cmd.heading_deg is not None:
+            return cmd.heading_deg
+
+        return math.degrees(drone.pos.heading_rad) % 360
 
     def _get_fleet_state(self) -> dict:
         return {

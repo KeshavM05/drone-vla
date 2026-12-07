@@ -83,6 +83,23 @@ class MissionCommand(BaseModel):
     spacing_m: Optional[float] = Field(default=None, ge=1.0, le=100.0)
     heading_deg: Optional[float] = Field(default=None, ge=0.0, le=360.0)
 
+    relative_direction: Optional[str] = Field(
+        default=None,
+        description="Ego-centric direction: forward, back, left, right, north, south, east, west",
+    )
+    relative_distance_m: Optional[float] = Field(
+        default=None, ge=0.0, le=500.0,
+        description="Distance in meters for relative movement",
+    )
+    face_target: Optional[str] = Field(
+        default=None,
+        description="What to point toward: 'home', 'drone_1', 'drone_2', or compass like 'north'",
+    )
+    rotation_deg: Optional[float] = Field(
+        default=None,
+        description="Relative rotation in degrees (positive=clockwise). Used with set_heading.",
+    )
+
     orbit_radius_m: Optional[float] = Field(default=None, ge=0.0, le=500.0)
     direction: Optional[str] = Field(default=None, pattern="^(clockwise|counterclockwise)$")
 
