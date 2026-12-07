@@ -118,6 +118,19 @@ class SwarmBridge:
                     "nlp",
                 )
 
+            for cmd in intent.commands:
+                dids = cmd.assignment.drone_ids or ["all"]
+                info = f"→ {cmd.mission_type.value} [D{',D'.join(str(d) for d in dids)}]"
+                if cmd.altitude_agl_m:
+                    info += f" @ {cmd.altitude_agl_m:.0f}m"
+                if cmd.target_point:
+                    info += f" → ({cmd.target_point.lat:.6f}, {cmd.target_point.lon:.6f})"
+                if cmd.heading_deg is not None:
+                    info += f" hdg={cmd.heading_deg:.0f}°"
+                if cmd.follow_drone_id:
+                    info += f" follow=D{cmd.follow_drone_id}"
+                self.add_log("info", info, "nlp")
+
             executed = []
             if intent.commands and self._executor and self._swarm:
                 for cmd in intent.commands:

@@ -454,6 +454,7 @@ class SwarmManager(Node):
                 "vx": d.pos.vx,
                 "vy": d.pos.vy,
                 "heading_rad": d.pos.heading_rad,
+                "heading_deg": round(math.degrees(d.pos.heading_rad) % 360, 1),
                 "assigned_alt_m": -self.ca.assigned_altitude_ned(d.id),
                 "task_active": task is not None and not task.complete if task else False,
                 "task_wp": f"{task.current_index}/{len(task.waypoints)}" if task else "—",
