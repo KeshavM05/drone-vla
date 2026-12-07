@@ -21,10 +21,13 @@ drone_vla/
   ros2_bridge/    — ROS2 node wrappers (STT, orchestrator, intent)
   web/            — Command Center (FastAPI + WebSocket dashboard)
 config/           — YAML config + JSON mission schemas
-scripts/          — PX4 SITL launcher, tests, command center starter
+scripts/          — PX4 SITL launcher, tests, command center starter, EC2 launch
+models/           — Custom Gazebo drone models (x500_mono_cam_45, x500_mono_cam_down)
+worlds/           — Custom Gazebo worlds (sar_village, baylands_sar)
 ros2_ws/          — ROS2 workspace with px4_msgs (source this for ROS2)
 tests/            — pytest tests
 docs/             — OpenKnowledge documentation
+guides/           — Operational guides (EC2 remote sim)
 ```
 
 ## Commands
@@ -32,12 +35,14 @@ docs/             — OpenKnowledge documentation
 - `drone-vla --web` — Launch Command Center web UI
 - `drone-vla` — Run with voice input (requires microphone)
 - `pytest` — Run tests
-- `bash ~/drone-vla/scripts/start_px4_swarm.sh` — Launch 3-drone PX4 SITL swarm + MicroXRCEAgent
+- `bash ~/drone-vla/scripts/start_px4_swarm.sh` — Launch 2-drone PX4 SITL swarm + MicroXRCEAgent
 - `python3 ~/drone-vla/scripts/test_px4_ros2_swarm.py` — Swarm test (arm, takeoff, triangle, land)
 - `python3 ~/drone-vla/scripts/set_px4_params.py` — Disable PX4 preflight checks via pymavlink
 - `python3 ~/drone-vla/scripts/test_collision_avoidance.py` — Test collision avoidance with 3 drones
 - `python3 ~/drone-vla/scripts/start_command_center.py` — Launch Command Center (http://localhost:8080)
 - `python3 ~/drone-vla/scripts/test_camera_bridge.py` — Test Gazebo camera → ROS2 image bridge
+- `bash ~/drone-vla/scripts/setup_px4_models.sh` — Symlink custom models + worlds into PX4
+- `bash ~/drone-vla/scripts/ec2_launch.sh` — Full EC2 stack: swap + Xorg + Gazebo + drones + CC
 
 ## Documentation
 This project uses **OpenKnowledge** for all documentation. This is a hard requirement — follow it throughout the entire development process.
@@ -129,6 +134,29 @@ This machine has a 149 GB partition that fills up fast. Every agent working in t
 - `~/PX4-Autopilot/.git/` — 1.3 GB
 - `~/.local/lib/python3.10/site-packages/nvidia+torch+triton` — 5 GB (PyTorch GPU stack)
 - `~/.cache/google-chrome/` — 1+ GB (safe to clear)
+
+## EC2 GPU Instance
+- **Instance**: g5.4xlarge (64GB RAM, A10G GPU) in us-east-1, instance ID i-0005c4f8965277c95
+- **IP changes on every stop/start** — get current: `aws ec2 describe-instances --instance-ids i-0005c4f8965277c95 --region us-east-1 --query 'Reservations[0].Instances[0].PublicIpAddress' --output text`
+- **Launch**: `ssh ubuntu@<IP>` then `bash ~/drone-vla/scripts/ec2_launch.sh`
+- **DCV**: `https://<IP>:8443` (ubuntu / [check memory])
+- **Command Center**: `http://<IP>:8080`
+- **Cost**: ~$2.42/hr — stop when not testing: `aws ec2 stop-instances --instance-ids i-0005c4f8965277c95 --region us-east-1`
+
+### Critical EC2 gotchas (DO NOT repeat these mistakes)
+- **ros_gz packages**: Must use `ros-humble-ros-gzharmonic-image` (NOT `ros-humble-ros-gz-image`). The Fortress variant silently forwards zero camera frames.
+- **Camera topic filter**: Use `t.endswith("imager/image")` not `"imager/image" in t` — the latter matches theora/compressed variants.
+- **Drone 2+ spawn**: Must `gz service -s "/world/$WORLD/create"` before PX4 standalone instance. PX4 auto-spawn is unreliable.
+- **Memory**: g5.2xlarge (32GB) OOMs. Minimum is g5.4xlarge (64GB). Always create swap + protect sshd.
+- **Camera bridge args**: Single-arg only: `ros2 run ros_gz_image image_bridge "$TOPIC"` — two-arg creates split topics.
+- **ROS2 daemon**: Reset before `ros2 topic list`: `ros2 daemon stop && ros2 daemon start`
+- **setuptools**: Pin `setuptools==75.0.0` after any pip install that upgrades it (ultralytics does this).
+
+### Setting up a new EC2 instance
+1. Run `scripts/ec2_setup.sh` for base install (PX4, ROS2, Gazebo, DCV)
+2. Install gzharmonic bridge packages from OSRF repo (see `guides/ec2-remote-sim.md`)
+3. Run `scripts/setup_px4_models.sh` to symlink models + worlds into PX4
+4. Test with `scripts/ec2_launch.sh`
 
 ## Conventions
 - Python 3.10+, asyncio throughout

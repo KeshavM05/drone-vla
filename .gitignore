@@ -33,7 +33,6 @@ install/
 log/
 
 # Model weights (download separately)
-models/
 *.bin
 *.pt
 *.onnx

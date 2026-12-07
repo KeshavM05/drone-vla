@@ -61,6 +61,9 @@ else
 fi
 export DISPLAY=:0
 
+# ─── 2b. Ensure models + worlds are linked into PX4 ───
+bash "$DRONE_VLA/scripts/setup_px4_models.sh"
+
 # ─── 3. Kill old processes ───
 echo "=== [3/9] Killing old processes ==="
 pkill -f "px4.*-i [0-9]" 2>/dev/null || true

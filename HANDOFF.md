@@ -25,10 +25,9 @@ Build AegisSwarm: a natural language drone swarm command-and-control system usin
 **Working end-to-end:**
 - Same as local: 2 drones, 2 cameras (~29 fps), NL commands via Bedrock
 - Instance is currently **running** — costs ~$2.42/hr, stop when not needed
-- Launch script: `ssh ubuntu@<IP>` then `bash /tmp/launch_v3.sh`
+- Launch script: `ssh ubuntu@<IP>` then `bash ~/drone-vla/scripts/ec2_launch.sh`
 
 ### Still TODO (not started)
-- Save `/tmp/launch_v3.sh` from EC2 into the repo as `scripts/ec2_launch.sh`
 - 3+ drone support on EC2 (untested, may need more RAM)
 - Elastic IP to avoid IP churn on stop/start
 - Real hardware integration (no gimbal — using fixed 45° camera angle)
