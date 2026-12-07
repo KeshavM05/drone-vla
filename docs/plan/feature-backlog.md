@@ -21,7 +21,7 @@ Last updated: 2026-12-07
 | ROS2 arm/takeoff/formation | (T) | Offboard mode, force-arm, command-driven state machine |
 | 45° scout camera model | (K) | `x500_mono_cam_45` — fixed forward-down mount (no gimbal) |
 | Nadir lander camera model | (T) | `x500_mono_cam_down` — 90° straight-down for precision landing |
-| Camera → ROS2 bridge | (K) | `ros_gz_image` with gzharmonic packages, 480x360 JPEG @ 4fps |
+| Camera → ROS2 bridge | (K) | `ros_gz_image` with gzharmonic packages, 640x480 JPEG @ 5fps |
 | Collision avoidance | (K) | 3-layer: altitude deconfliction, separation monitoring, reactive avoidance |
 | PX4 ROS2 flight layer | (T) | `px4_drone.py` + `swarm_node.py`, repeatable takeoff/land cycle |
 | Command Center dashboard | (K) | 3-column AegisSwarm UI: fleet cards, tactical map, camera wall, NL console |
@@ -45,22 +45,25 @@ Last updated: 2026-12-07
 | Copy Logs button | (K) | One-click copy system logs to clipboard |
 | System monitor | (T) | Live CPU/GPU/RAM/disk stats in CC |
 | SET_HEADING command | (K) | Yaw/rotate drones with persistent hold |
+| Visual following (FOLLOW) | (K)(T) | PID tracks YOLO detections, GPS fallback after 5s visual loss |
+| FOLLOW NLP integration | (T) | "drone 2 follow drone 1" via Claude intent parsing |
+| Face-north on takeoff | (T) | Drones yaw to 0° on arm — "forward" = north, intuitive |
 
 ## In Progress
 
 | Feature | Source | Status | Next Step |
 |---------|--------|--------|----------|
-| Scout-and-land E2E test | (T) | Code complete | Live flight test: fly scout over markers, verify lander dispatches |
+| Scout-and-land E2E test | (T) | 6/7 pass | Visual servo sequencing fix in progress — servo was activating before lander arrived |
 | Autonomous landing with wind | (K) | Not started | Add Gazebo wind plugin to world SDF, test visual servo PID under disturbance |
-| Drone following | (K) | Not started | New FOLLOW mission type: leader ID + offset, continuous position tracking |
+| Visual servo sequencing | (T) | Fix in progress | Servo activates before lander arrives — fix: defer until waypoint complete |
 
 ## Planned — Near Term
 
 | Feature | Source | Priority | Notes |
 |---------|--------|----------|-------|
 | Wind-resistant PID tuning | (T) | P0 | Tune visual servo gains for wind conditions |
-| FOLLOW NLP integration | (T) | P0 | "drone 2 follow drone 1 at 20m" via Claude intent parsing |
-| Whisper STT backend | (K) | P1 | faster-whisper for reliable voice input |
+| Whisper → live pipeline | (K) | P1 | Wire faster-whisper to Command Center for voice-driven commands |
+| Stress testing (30 min) | (T) | P2 | Unbroken session with full feature set |
 | Geofencing | (K)(T) | P1 | Soft + hard geofence — see [Guardrails](../architecture/guardrails.md) |
 | Battery auto-RTH | (T) | P1 | Enforce min battery → auto return |
 | Emergency stop button | (K)(T) | P1 | Red button in UI + voice keyword |
@@ -74,13 +77,12 @@ Last updated: 2026-12-07
 | Multi-mission orchestration | (T) | P1 | 2+ concurrent missions with deconfliction |
 | Dynamic replanning | (K) | P1 | Mid-mission voice override |
 | Detection → auto-orbit | (T) | P2 | Drone auto-orbits detected target |
-| Stress testing (30 min) | (T) | P2 | Unbroken session with full feature set |
 
 ## Planned — Physical Drones
 
 | Feature | Source | Priority | Notes |
 |---------|--------|----------|-------|
-| Hardware procurement | (K) | P0 | SpeedyBee F405 V4 — see hardware recs |
+| Hardware procurement | (K) | P0 | TBD — see hardware recs |
 | Pre-flight checklist | (T) | **P0** | Must exist before first real flight |
 | Progressive test protocol | (T) | **P0** | Single → 2 → 3 drone — see [Guardrails](../architecture/guardrails.md) |
 | RC kill switch | (T) | **P0** | Hardware emergency stop |
@@ -98,5 +100,5 @@ Last updated: 2026-12-07
 | 2026-11-20 | Guardrails for real drones | Documented |
 | 2026-11-20 | Nuke ArduPilot, flatten structure | Done |
 | 2026-12-07 | Autonomous landing with wind | In progress |
-| 2026-12-07 | Drone following (one follows another) | In progress |
+| 2026-12-07 | Drone following (one follows another) | Done |
 | 2026-12-07 | Local/EC2 environment sync doc | Done |
