@@ -35,6 +35,19 @@ IMG_QOS = QoSProfile(
 )
 
 
+def discover_cam_topic():
+    """Find D2 nadir camera topic from ROS2."""
+    import subprocess
+    try:
+        out = subprocess.check_output(["ros2", "topic", "list"], timeout=5, text=True)
+        for line in out.strip().split("\n"):
+            if line.endswith("imager/image") and "cam_down_2" in line:
+                return line
+    except Exception:
+        pass
+    return "/world/baylands_sar/model/x500_mono_cam_down_2/link/camera_link/sensor/imager/image"
+
+
 class DetectionDebugNode(Node):
     def __init__(self):
         super().__init__("detection_debug")
@@ -44,10 +57,11 @@ class DetectionDebugNode(Node):
         self.pos_y = 0.0
         self.frame_count = 0
 
-        # D2 camera subscription
+        cam_topic = discover_cam_topic()
+        self.get_logger().info("Using camera topic: %s", cam_topic)
         self.create_subscription(
             Image,
-            "/world/sar_village/model/x500_mono_cam_down_2/link/camera_link/sensor/imager/image",
+            cam_topic,
             self._on_image,
             IMG_QOS,
         )
