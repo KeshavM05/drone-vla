@@ -17,7 +17,7 @@ aws ec2 describe-instances --instance-ids i-0005c4f8965277c95 --region us-east-1
 | Command Center | `http://<IP>:8080` |
 | SSH | `ssh ubuntu@<IP>` |
 
-**DCV Login:** ubuntu / aegisswarm2026
+**DCV Login:** ubuntu / (set via `DCV_PASSWORD` env var in `ec2_setup.sh`)
 
 ## Quick Start
 

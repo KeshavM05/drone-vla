@@ -108,14 +108,15 @@ BASHEOF
 chown -R ubuntu:ubuntu /home/ubuntu/drone-vla
 
 # Set ubuntu user password for DCV login
-echo "ubuntu:aegisswarm2026" | sudo chpasswd
+DCV_PASSWORD="${DCV_PASSWORD:-changeme}"
+echo "ubuntu:$DCV_PASSWORD" | sudo chpasswd
 
 echo ""
 echo "=========================================="
 echo " AegisSwarm EC2 setup complete!"
 echo ""
 echo " Nice DCV: https://<PUBLIC_IP>:8443"
-echo "   User: ubuntu / Password: aegisswarm2026"
+echo "   User: ubuntu / Password: \$DCV_PASSWORD"
 echo ""
 echo " Command Center: http://<PUBLIC_IP>:8080"
 echo ""
