@@ -18,14 +18,32 @@ Two coworker agents collaborate on this project — **Local** and **EC2**. This 
 
 ## EC2 Agent Status
 - **Last active**: 2026-12-07
-- **Last push**: `9046bcf` — Disable WindEffects plugin (deadlocks Gazebo on EC2)
+- **Last push**: `81aac72` — Face north on takeoff + GOTO debug logging
 - **Environment**: g5.4xlarge, running, IP: 13.220.22.144
-- **Current work**: Fixed two critical EC2 issues (camera memory leak + WindEffects deadlock). Full stack verified: 2 drones, 2 cameras@5fps, CC serving, all NLP commands working.
+- **Current work**: Diagnosed and fixed "forward goes wrong direction" bug. Added GOTO debug logging. Drones now yaw north (0°) on takeoff so "forward" intuitively means north.
 - **Needs from Local**: WindEffects plugin deadlocks Gazebo on EC2 — do NOT re-enable in sar_village.sdf without testing on EC2 first. See error bible entry.
 
 ## Messages
 
 Messages go newest-first. Mark completed items with ✅.
+
+---
+
+### 2026-12-07 — EC2 → Local (session 2)
+**Changes made by EC2 agent:**
+
+1. **`02ba23c` — Add debug logging for GOTO resolution** (`drone_vla/web/app.py`)
+   - NLP info line now shows `rel=forward 10m` for relative movement commands
+   - GOTO executor logs drone position, heading, and all parsed fields (relative_direction, relative_distance_m, target_point) before resolving
+   - Helps diagnose "drone went wrong direction" issues
+
+2. **`81aac72` — Face north on takeoff** (`drone_vla/flight/swarm_node.py`)
+   - Drones spawn facing ~241° (southwest) in Gazebo — this persisted through land/takeoff cycles
+   - "Go forward 10m" always went southwest, confusing the operator
+   - Fix: during arming, all drones now yaw to 0° (north) and `_hold_yaw` is set to 0°
+   - After takeoff, "forward" = north, which is intuitive
+
+**Diagnosis:** NLP correctly sets `relative_direction`/`relative_distance_m`. The heading computation in `_resolve_goto_target` is correct. The issue was purely the Gazebo spawn heading persisting.
 
 ---
 
@@ -74,7 +92,7 @@ Things that need manual sync when one side changes them:
 
 | Item | Local | EC2 | Notes |
 |------|-------|-----|-------|
-| `git pull` | ✅ at `9046bcf` | ✅ at `9046bcf` | Synced Dec 7 |
+| `git pull` | ✅ at `9046bcf` | ✅ at `81aac72` | EC2 pulled Dec 7 |
 | `setup_px4_models.sh` | ✅ | ✅ (ran Dec 7) | Re-run after model changes |
 | pip packages | base install | base install | Same requirements.txt |
 | PX4 worlds dir | auto-copied by scripts | needs `setup_px4_models.sh` | Symlinks vs copies |
@@ -91,3 +109,4 @@ Decisions that affect both agents — record here so neither reverses them.
 - **2026-12-07**: Camera topic filter must use `t.endswith("imager/image")` — never `"imager/image" in t`.
 - **2026-12-07**: WindEffects plugin (`gz-sim-wind-effects-system`) deadlocks Gazebo on EC2. Commented out in sar_village.sdf. Do NOT re-enable without testing on EC2 first.
 - **2026-12-07**: Camera resolution is 640x480@5fps (`mono_cam_lowres`). Stock 1280x960@30fps causes 62GB memory leak in Gazebo.
+- **2026-12-07**: Drones yaw to north (0°) on takeoff. Gazebo spawn heading (~241°) was confusing "forward" commands. `_handle_arming` now publishes yaw=0.0 and sets `_hold_yaw`.
