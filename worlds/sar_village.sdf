@@ -12,9 +12,14 @@
     <wind>
       <linear_velocity>0 0 0</linear_velocity>
     </wind>
+    <!-- WindEffects plugin removed: deadlocks Gazebo on EC2 g5.4xlarge (NVIDIA 595.x driver).
+         Wind velocity is still set above but has no effect without this plugin.
+         Re-enable after testing on EC2: gz-sim-wind-effects-system -->
+    <!--
     <plugin filename="gz-sim-wind-effects-system" name="gz::sim::systems::WindEffects">
       <force_approximation_scaling_factor>1.0</force_approximation_scaling_factor>
     </plugin>
+    -->
     <scene>
       <ambient>0.5 0.5 0.5 1</ambient>
       <grid>false</grid>
