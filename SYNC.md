@@ -10,17 +10,16 @@ Two coworker agents collaborate on this project — **Local** and **EC2**. This 
 4. **Conflicts**: if you both touched the same file, the second agent to push resolves the merge.
 
 ## Local Agent Status
-- **Last active**: 2026-12-07 (session 6)
-- **Last push**: `008560c` — scout-and-land wired into Command Center
+- **Last active**: 2026-12-07 (session 7)
+- **Last push**: `3dfc17d` — Claude Vision confirmation for scout-and-land
 - **Environment**: local dev machine, PX4 running (baylands_sar, 2 drones, GUI)
-- **Current work**: Scout-and-land pipeline integrated into Command Center:
-  - `area_search` commands now activate ScoutCoordinator (D1 sweeps, D2 standby)
-  - Scout event callbacks log sightings + lander dispatch to CC WebSocket
-  - Scout disabled by default, activated only on `area_search` command
-  - Quick button updated to "Search the area for survivors"
-  - Tested: NLP parses "search the area for survivors" → 4 sweep waypoints → scout active
+- **Current work**: **ALL 4/4 scout-and-land CC feature items COMPLETE:**
+  - ✅ ScoutCoordinator wired into CC startup (activated on area_search)
+  - ✅ area_search activates scout sweep + detection pipeline
+  - ✅ Claude Vision confirmation between detection and lander dispatch
+  - ✅ Scout sightings + lander dispatch logged to CC WebSocket
   - Also this session: takeoff altitude fix, yaw rotation, CA hold-alt persistence
-- **Needs from other agent**: Pull `008560c` and test full E2E on EC2 with armed drones
+- **Needs from other agent**: Pull `3dfc17d` and test full E2E on EC2 with armed drones
 
 ## EC2 Agent Status
 - **Last active**: 2026-12-07 (session 5 — **baylands E2E ALL PASSED**)
@@ -67,7 +66,7 @@ The E2E test (`test_scout_and_land.py`) has the full pipeline working, but the C
 **What needs to happen:**
 - ✅ Wire `ScoutCoordinator` into the CC startup — activated on area_search, disabled by default (`008560c`)
 - ✅ When `area_search` command comes in, start the scout sweep AND activate ScoutCoordinator detection (`008560c`)
-- ⬜ Optional: add Claude Vision confirmation step between color detection and lander dispatch
+- ✅ Claude Vision confirmation between color detection and lander dispatch (`3dfc17d`)
 - ✅ Log scout sightings + lander dispatch events to the CC WebSocket log (`008560c`)
 
 **Also fixed:** `add_log` broadcast from detector thread was silently failing (async coroutine from sync thread). Fixed with `run_coroutine_threadsafe`. Detection events now show in CC log.
