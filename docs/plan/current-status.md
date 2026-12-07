@@ -8,9 +8,23 @@ tags:
 ---
 # Current System Status
 
-Last updated: 2026-12-05 (Day 8, EC2 Full Stack Bring-Up)
+Last updated: 2026-12-07 (Day 10)
 
 ## Recent Changes
+
+### Dec 7 - CV Pipeline Resolution Fix (Day 10)
+- **Camera 640x480 native passthrough**: CameraManager was downscaling Gazebo's 640x480 to 480x360 — removed unnecessary resize. All CV modules now match native resolution
+- **YOLO detection tuned for altitude**: `imgsz=640` explicit, confidence threshold lowered to 0.3 (small objects at distance), `MIN_MARKER_AREA` reduced from 300 to 150px
+- **Visual follow/servo/scout updated**: All frame constants updated from 480x360 to 640x480, `MAX_CENTER_ERR_PX` scaled to 50
+- **Error bible rewritten**: Full project history from Day 1 (ArduPilot→PX4 switch) through Day 9, 13 sections, 35+ issues. EC2 issues linked to separate doc
+- **Canary implemented**: "Aegis" prefix on every response for session degradation detection
+- **Repo cleanup**: Removed redundant top-level `guides/` folder, consolidated into `docs/guides/`
+
+### Dec 6 - NLP Architecture Fix + 3 New Features (Day 9)
+- **NLP trig math fix**: Intent parser was generating its own cos/sin waypoint math instead of using PathPlanner — now emits intent-only, delegates geometry to PathPlanner
+- **14 mission types supported**: Added VISUAL_FOLLOW, VISUAL_OVERWATCH, SCOUT_AND_LAND to existing 11
+- **Multi-agent coordination**: SYNC.md protocol for Local + EC2 agents working as coworkers
+- **Daily log Day 9**: Full session documented
 
 ### Dec 5 - EC2 Full Stack Working
 - **EC2 upgraded to g5.4xlarge**: 64GB RAM (was 32GB g5.2xlarge which OOM'd). Instance i-0005c4f8965277c95, ~$2.42/hr
@@ -107,9 +121,13 @@ Last updated: 2026-12-05 (Day 8, EC2 Full Stack Bring-Up)
 - 2-drone PX4 SITL swarm launches with one script (mixed camera models)
 - Drone 1: `x500_mono_cam_45` (45° scout) — Drone 2: `x500_mono_cam_down` (90° nadir lander)
 - Drones arm, take off, fly formation, land — repeatable cycle
-- Camera frames: 480x360 JPEG @ quality 50, throttled to 4fps max
+- Camera frames: 640x480 native (no downscale), JPEG quality 50, throttled to 4fps max
 - Collision avoidance enforces altitude layers (D1=15m, D2=20m)
 - Scout-and-land: 45° drone spots markers, estimates GPS, dispatches nadir drone for precision landing
+- **YOLO + color detection**: YOLOv8n on GPU + HSV color filtering for SAR markers, annotated frames served via Command Center
+- **Visual following**: PID controller tracks YOLO detections, falls back to GPS trailing after 5s visual loss
+- **Visual servoing**: PID precision landing on colored markers with descent control
+- **Claude Vision**: Send camera frame to Claude Bedrock for scene analysis ("What do you see?")
 
 ### Command Center
 - Web dashboard at `http://localhost:8080`
@@ -149,11 +167,10 @@ Last updated: 2026-12-05 (Day 8, EC2 Full Stack Bring-Up)
 
 ## What Doesn't Exist Yet
 
-- Whisper STT backend
+- Whisper STT backend (faster-whisper code exists but not wired to live pipeline)
 - Geofencing
 - Emergency stop
 - Battery enforcement
-- Object detection
 - Multi-mission concurrency
 - Physical drone support
 
@@ -172,7 +189,7 @@ flowchart TD
         PP -->|Waypoints| Exec
         Exec -->|GPS waypoints| Swarm
         Swarm --> CA[Collision Avoidance]
-        CA --> PX4Drone[PX4Drone x3]
+        CA --> PX4Drone[PX4Drone x2]
         PX4Drone --> ROS2[ROS2 / MicroXRCE-DDS]
         ROS2 --> PX4[PX4 SITL]
         Swarm -->|telemetry| Fleet
