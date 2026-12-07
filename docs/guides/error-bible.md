@@ -482,6 +482,38 @@ New schema fields: `relative_direction`, `relative_distance_m`, `face_target`, `
 
 ---
 
+### Visual Servo Activates Too Early at Altitude (Day 10)
+
+**Symptom:** Scout spots helipad, lander dispatched, visual servo starts, then aborts after 3s with "marker lost".
+
+**Root cause:** Visual servo starts immediately when lander is dispatched, but lander is at 20m altitude — the nadir camera can't see the marker from that height. The 3s lost timeout fires before the lander descends.
+
+**Workaround:** None currently — servo aborts and lander goes to GPS waypoint without precision landing.
+
+**Fix needed:** Delay visual servo activation until lander is within approach altitude (~8m AGL) and near the marker GPS. The `_dispatch_lander()` function should set a waypoint with approach altitude first, then activate servo on arrival.
+
+---
+
+### Camera Resolution Mismatch: 480x360 vs 640x480 (Day 10)
+
+**Symptom:** YOLO detection quality poor at altitude. Small objects not detected. Color marker MIN_MARKER_AREA too high.
+
+**Root cause:** Gazebo camera outputs 640x480 natively (`mono_cam_lowres`), but CameraManager downscaled to 480x360. All CV modules hardcoded to 480x360. YOLO ran on unnecessarily small frames.
+
+**Fix (commit `49429f3`):** Updated all 5 CV files to native 640x480. Lowered confidence to 0.3, MIN_MARKER_AREA to 150. Added explicit `imgsz=640` to YOLO inference.
+
+---
+
+### Local Machine Needs Headless Gazebo (Day 10)
+
+**Symptom:** PX4 `pos_valid=False` indefinitely on local dev machine. GPS never locks. Camera topics never appear.
+
+**Root cause:** Gazebo GUI (`gz sim -g`) consumes 148% CPU + GPU, starving the physics server. PX4 spins at 109% CPU each waiting for Gazebo sensor data, causing CPU starvation loop.
+
+**Fix:** Use `HEADLESS=1` when starting PX4 on local machine (suppresses GUI). Or kill the GUI process manually: `kill $(pgrep -f 'gz sim -g')`. Headless mode makes simulation converge in ~30s instead of never.
+
+---
+
 ## Quick Reference: Diagnostic Order
 
 When something's broken, check in this order:

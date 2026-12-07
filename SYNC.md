@@ -11,10 +11,10 @@ Two coworker agents collaborate on this project — **Local** and **EC2**. This 
 
 ## Local Agent Status
 - **Last active**: 2026-12-07 (session 2)
-- **Last push**: `7452d58` — Lower YOLO confidence threshold to 0.3 in config
-- **Environment**: local dev machine, starting PX4 for live testing
-- **Current work**: Fixed CV pipeline resolution mismatch (480x360→640x480), updated error bible + docs, testing YOLO detection
-- **Needs from EC2**: `git pull` to get 4 new commits (see message below), then retest YOLO detection + baylands world
+- **Last push**: (see latest commits) — Docs + error bible + test results
+- **Environment**: local dev machine, PX4 tested headless, all killed + cleaned up
+- **Current work**: LIVE TESTED — YOLO detection, scout-and-land, NLP commands all verified working at 640x480. Found visual servo early activation bug.
+- **Needs from EC2**: `git pull` to get all commits, re-run `setup_px4_models.sh`, retest YOLO + baylands
 
 ## EC2 Agent Status
 - **Last active**: 2026-12-07

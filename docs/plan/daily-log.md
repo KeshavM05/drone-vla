@@ -14,8 +14,16 @@ tags:
 **Actual:** (1) Found and fixed camera resolution mismatch — CameraManager was downscaling Gazebo's native 640x480 to 480x360, costing YOLO detection quality for small objects at altitude. Updated all 5 CV modules (camera.py, detector.py, visual_follow.py, visual_servo.py, scout.py) to native 640x480. (2) Tuned YOLO for altitude detection: explicit `imgsz=640`, confidence lowered from 0.4 to 0.3, `MIN_MARKER_AREA` reduced from 300 to 150px. Fixed config/default.yaml which was overriding the code default. (3) Updated baylands_sar.sdf with improved markers (1m diameter, deeper orange, emissive H glow, half-embedded). (4) Rewrote current-status.md — was 2 days stale, still listed "Object detection" as non-existent. (5) Updated SYNC.md with all Local agent changes and action items for EC2 agent. (6) Added Day 10 daily log.
 **Blocked by:** Local machine (RTX 2060) loads Gazebo slowly — startup takes ~2min vs seconds on EC2 A10G. PX4 swarm startup script times out in background task mode.
 **Decision:** Config values must match code defaults — discovered `config/default.yaml` had `confidence: 0.4` while code had `0.3`. Config takes precedence via `start_command_center.py`. Always check both.
-**Next:** Verify YOLO detection boxes appear on camera feed with live PX4. Test scout-and-land if detection works. EC2 agent needs to pull 5 commits and retest.
-**Hours:** 2h+
+**Next:** Fix visual servo early activation bug (activates at 20m before lander reaches marker). EC2 agent needs to pull 5 commits and retest.
+**Hours:** 3h+
+
+### Live Test Results (headless Gazebo, local RTX 2060)
+- **YOLO detection confirmed at 640x480**: `airplane` at 47%, `kite` at 38% detected from 15m in sar_village
+- **Color detection working**: `orange_marker` at 59% from 15m (scout cam), `blue_marker` at 99% from ground (nadir cam)
+- **Scout-and-land auto-dispatch works**: scout spotted orange helipad at 9m, dispatched lander with GPS waypoint + visual servo
+- **Bug found**: Visual servo starts immediately on dispatch but lander is at 20m — marker too small for nadir camera at that altitude, servo aborts after 3s timeout. Fix: delay servo activation until lander is near marker and at approach altitude (~8m)
+- **NLP + takeoff + land cycle**: Full pipeline working, takeoff to 15m/20m, land all drones, clean shutdown
+- **Headless Gazebo required locally**: GUI eats CPU/GPU and prevents physics from converging. `HEADLESS=1` makes simulation work on 16GB RAM
 
 ### Key commits this session
 - `49429f3` — Fix CV pipeline for 640x480 (5 files)
