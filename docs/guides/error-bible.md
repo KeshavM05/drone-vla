@@ -253,9 +253,53 @@ ros2 run ros_gz_image image_bridge "/gz/topic"
 
 ---
 
-## 7. End-to-End Pipeline (Day 3)
+## 7. Gazebo Worlds (Day 7)
 
-### 7.1 FleetManager.is_available excluded ARMED drones
+### 7.1 Baylands terrain causes EKF race condition on slow loads
+
+**When:** Day 7. Launching PX4 with `PX4_GZ_WORLD=baylands_sar`.
+
+**Symptom:** PX4 drone 1 sometimes shows as "offline" after launch. EKF errors in PX4 logs. Drone never arms.
+
+**Root cause:** The baylands terrain mesh is memory-heavy. When the world loads slowly, PX4 boots before Gazebo finishes setting up the physics body and sensor connections. The EKF never gets valid sensor data, so the drone stays in a bad state.
+
+**Fix:** Switched default world to `sar_village` (lighter, all SDF primitives, no terrain mesh). Baylands is only used for wind testing where the terrain matters. The shared decision is recorded in SYNC.md.
+
+### 7.2 Gazebo WindEffects plugin deadlocks on EC2
+
+**When:** Day 8+. `sar_village.sdf` with `gz-sim-wind-effects-system` plugin.
+
+**Symptom:** Gazebo hangs at "Creating PostUpdate worker threads" and never starts. Sim is completely frozen. No error message — just a hang.
+
+**Root cause:** The `gz-sim-wind-effects-system` plugin deadlocks the Gazebo simulation runner on EC2 g5.4xlarge with NVIDIA driver 595.x. Bisected by removing world SDF elements one at a time until the hang disappeared.
+
+**Fix (commit `9046bcf`):** Disabled the WindEffects plugin in `sar_village.sdf`. The `<wind>` velocity element is kept but has no effect without the plugin. Wind testing uses `baylands_sar` world where the plugin may work differently, or env vars `WIND_SPEED_X/Y/Z` with the generator script.
+
+### 7.3 Gazebo loads worlds from PX4 dir, not project dir
+
+**When:** Day 7. Generated `baylands_sar.sdf` but Gazebo couldn't find it.
+
+**Symptom:** PX4 errors about world not found, falls back to default empty world.
+
+**Root cause:** Gazebo looks for worlds in `~/PX4-Autopilot/Tools/simulation/gz/worlds/`, not in the project's `worlds/` directory.
+
+**Fix (commit `c15f248`):** The generator script now copies the SDF to PX4's worlds dir. Also `setup_px4_models.sh` symlinks both models and worlds.
+
+### 7.4 Orange markers rendered as yellow in Gazebo
+
+**When:** Day 7. SAR markers supposed to be orange looked yellow.
+
+**Symptom:** Color detection pipeline couldn't find "orange" markers because they were actually yellow in Gazebo's renderer.
+
+**Root cause:** Initial RGB values (1.0/0.5/0.0) render as yellow in Gazebo's PBR shader. Needed much deeper orange with emissive boost for correct appearance.
+
+**Fix:** Deepened to 0.9/0.2/0.0 with 0.5 emissive. Took two iterations (first try at 1.0/0.3/0.0 was still too yellow). Also changed markers from flat discs to 1m diameter, 0.5m tall cylinders half-embedded at z=0.25 so they sit on the ground properly instead of floating.
+
+---
+
+## 8. End-to-End Pipeline (Day 3)
+
+### 8.1 FleetManager.is_available excluded ARMED drones
 
 **When:** Day 3 live test. "Fly triangle formation" after drones are armed.
 
@@ -265,7 +309,7 @@ ros2 run ros_gz_image image_bridge "/gz/topic"
 
 **Fix:** Include ARMED and IN_FLIGHT drones in availability check.
 
-### 7.2 MissionExecutor required center_point for formations
+### 8.2 MissionExecutor required center_point for formations
 
 **When:** Day 3 live test. "Fly triangle formation" with no location specified.
 
@@ -275,7 +319,7 @@ ros2 run ros_gz_image image_bridge "/gz/topic"
 
 **Fix:** Default `center_point` to current swarm centroid when not provided.
 
-### 7.3 altitude_agl_m validation rejected 0.0 for land commands
+### 8.3 altitude_agl_m validation rejected 0.0 for land commands
 
 **When:** Day 3. LLM correctly returns `altitude_agl_m: 0.0` for land commands.
 
@@ -287,9 +331,9 @@ ros2 run ros_gz_image image_bridge "/gz/topic"
 
 ---
 
-## 8. State Machine + UI (Day 7)
+## 9. State Machine + UI (Day 7)
 
-### 8.1 Takeoff not working after boot
+### 9.1 Takeoff not working after boot
 
 **When:** Day 7. Sending "takeoff" after PX4 boots.
 
@@ -299,7 +343,7 @@ ros2 run ros_gz_image image_bridge "/gz/topic"
 
 **Fix:** Rewrote state machine to be command-driven: PREFLIGHT no longer auto-arms, waits for explicit takeoff. Tracks `_landing_ids` and `_arming_ids` for per-drone operations.
 
-### 8.2 Drone returning to origin after task completion
+### 9.2 Drone returning to origin after task completion
 
 **When:** Day 7. Drone finishes a waypoint mission.
 
@@ -309,7 +353,7 @@ ros2 run ros_gz_image image_bridge "/gz/topic"
 
 **Fix:** Idle loop now holds current position.
 
-### 8.3 Yaw overwritten by idle loop
+### 9.3 Yaw overwritten by idle loop
 
 **When:** Day 7. Setting heading, then drone slowly rotates back.
 
@@ -319,7 +363,7 @@ ros2 run ros_gz_image image_bridge "/gz/topic"
 
 **Fix:** Added `_hold_yaw` dict that stores the last commanded heading per drone.
 
-### 8.4 YOLO toggle kills camera feeds
+### 9.4 YOLO toggle kills camera feeds
 
 **When:** Day 7. Toggling YOLO on/off in the UI.
 
@@ -329,7 +373,7 @@ ros2 run ros_gz_image image_bridge "/gz/topic"
 
 **Fix:** Close old stream connections before creating new ones. Added `raw` query param to camera endpoint.
 
-### 8.5 drone.lat vs drone.pos.lat crash
+### 9.5 drone.lat vs drone.pos.lat crash
 
 **When:** Day 7. Executing GOTO or LOITER commands.
 
@@ -339,7 +383,7 @@ ros2 run ros_gz_image image_bridge "/gz/topic"
 
 **Fix:** Use `drone.pos.lat`, `drone.pos.lon`, `drone.pos.alt` everywhere.
 
-### 8.6 Phantom 3rd drone in UI
+### 9.6 Phantom 3rd drone in UI
 
 **When:** Day 7. CC shows 3 drone cards but only 2 PX4 instances running.
 
@@ -349,9 +393,9 @@ ros2 run ros_gz_image image_bridge "/gz/topic"
 
 ---
 
-## 9. Camera Topic Discovery (Day 5 / Day 8)
+## 10. Camera Topic Discovery (Day 5 / Day 8)
 
-### 9.1 Topic filter matches wrong variants
+### 10.1 Topic filter matches wrong variants
 
 **When:** Day 8 on EC2. Cameras show "NO SIGNAL".
 
@@ -363,9 +407,9 @@ ros2 run ros_gz_image image_bridge "/gz/topic"
 
 ---
 
-## 10. NLP / Intent Parsing (Day 9)
+## 11. NLP / Intent Parsing (Day 9)
 
-### 10.1 LLMs cannot compute trigonometric math
+### 11.1 LLMs cannot compute trigonometric math
 
 **The single most important architectural lesson in this project.**
 
@@ -390,7 +434,7 @@ New schema fields: `relative_direction`, `relative_distance_m`, `face_target`, `
 
 **Rule:** Never ask an LLM to compute coordinates, bearings, distances, or any math involving trig. Extract the intent, compute in code.
 
-### 10.2 NLP system prompt said "3 drones" when we have 2
+### 11.2 NLP system prompt said "3 drones" when we have 2
 
 **When:** Day 9. LLM sometimes assigned drone 3 to tasks.
 
@@ -400,9 +444,9 @@ New schema fields: `relative_direction`, `relative_distance_m`, `face_target`, `
 
 ---
 
-## 11. Command Center / Web (Day 7-9)
+## 12. Command Center / Web (Day 7-9)
 
-### 11.1 Copy button fails on HTTP (non-localhost)
+### 12.1 Copy button fails on HTTP (non-localhost)
 
 **When:** Day 9. Clicking "Copy Logs" on EC2 Command Center (HTTP).
 
@@ -414,9 +458,9 @@ New schema fields: `relative_direction`, `relative_distance_m`, `face_target`, `
 
 ---
 
-## 12. Build System
+## 13. Build System
 
-### 12.1 Config path resolution after project flatten
+### 13.1 Config path resolution after project flatten
 
 **When:** Day 3. After flattening `src/drone_vla/` to `drone_vla/`.
 
@@ -426,7 +470,7 @@ New schema fields: `relative_direction`, `relative_distance_m`, `face_target`, `
 
 **Fix:** Updated path resolution in config loader.
 
-### 12.2 Camera memory leak at high resolution
+### 13.2 Camera memory leak at high resolution
 
 **When:** Day 8+. Camera feeds slowly consuming more memory.
 
