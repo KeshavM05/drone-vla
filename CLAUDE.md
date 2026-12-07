@@ -3,6 +3,16 @@
 ## Project Overview
 Voice/text commands → Claude (Bedrock) intent extraction → autonomous multi-drone swarm orchestration via PX4 + ROS2.
 
+AegisSwarm C2 for Cansbridge Scholars demo. Build-in-public journey — demo artifacts saved in `demos/` folder. Ubuntu 22.04 dev machine.
+
+### Demo Scenarios
+1. **Search & Rescue** — voice command → area partition → parallel grid sweep → detection → converge
+2. **Overwatch / Bogey Track** — perimeter orbit → dynamic retask → pursuit tracking
+3. **Precision Landing** — PID visual servoing onto colored helipad markers
+
+### Hardware Constraint
+No gimbal on real drone (SpeedyBee F405 V4). Camera is fixed at **45 degrees forward-down** — best compromise for SAR sweep, tracking, and precision land approach. Both sim models (`x500_mono_cam_45` scout, `x500_mono_cam_down` nadir lander) match this constraint.
+
 ## Stack
 - **Flight controller**: PX4 v1.16 SITL
 - **LLM**: Claude API via AWS Bedrock for structured intent extraction
@@ -157,6 +167,21 @@ This machine has a 149 GB partition that fills up fast. Every agent working in t
 2. Install gzharmonic bridge packages from OSRF repo (see `guides/ec2-remote-sim.md`)
 3. Run `scripts/setup_px4_models.sh` to symlink models + worlds into PX4
 4. Test with `scripts/ec2_launch.sh`
+
+## PX4 SITL Gotchas
+These are non-obvious bugs in PX4 v1.16 SITL that cost hours to debug:
+
+- **vehicle_status → vehicle_status_v1**: PX4 v1.16 renamed the topic. ROS2 subscriptions on the old name silently fail. Subscribe to `/px4_N/fmu/out/vehicle_status_v1`.
+- **Integer params need byte encoding**: `param_set_send` with `MAV_PARAM_TYPE_REAL32` stores garbage for ints. Must use `struct.pack('I', int(val))` → reinterpret as float. See `scripts/set_px4_params.py`.
+- **Force-arm (param2=21196)**: Needed in SITL because `pre_flight_checks_pass: false` even after disabling check params.
+- **Multi-drone spawning**: Drone 1 starts Gazebo (`PX4_SIM_MODEL=gz_x500_mono_cam_45`). Drones 2+ need `PX4_GZ_STANDALONE=1` + `PX4_GZ_MODEL_NAME`. Must spawn model via `gz service` BEFORE PX4 instance. 8s sleep between spawns.
+- **Flight logs eat disk**: 3 idle drones = 27+ GB in hours. `SDLOG_MODE=-1` disables logging. Kill processes BEFORE deleting files (open file descriptors hold disk).
+- **Full error bible**: See `guides/ec2-error-bible.md` for all 15 known issues with symptoms, root causes, and fixes.
+
+## Agent Rules (non-negotiable)
+- **Test before commit.** Run the relevant test (start server, run script, check UI) and confirm it works. Only then stage + commit + push. Never commit untested code.
+- **Docs + commit after every change.** Code commit first, then docs commit. If you made a decision, fixed a bug, or changed architecture — it goes in docs/ via OpenKnowledge MCP tools, then gets committed and pushed. No batching, no skipping.
+- **Absolute paths in `!` commands.** Always `bash /absolute/path`, never `cd && ./relative`. The shell tab-completes instead of executing with `&&` patterns.
 
 ## Conventions
 - Python 3.10+, asyncio throughout
