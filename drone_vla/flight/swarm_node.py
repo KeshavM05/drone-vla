@@ -80,6 +80,7 @@ class SwarmManager(Node):
         self._tasks: dict[int, DroneTask] = {}
         self._hold_yaw: dict[int, float] = {}
         self._visual_servos: dict[int, VisualServo] = {}
+        self._pending_servos: dict[int, str] = {}
         self._follow_targets: dict[int, tuple[int, float]] = {}
         self._visual_followers: dict[int, VisualFollower] = {}
         self._detector = None
@@ -211,6 +212,14 @@ class SwarmManager(Node):
                             self.get_logger().info(
                                 f"Drone {d.id} completed waypoint sequence"
                             )
+                            if d.id in self._pending_servos:
+                                color = self._pending_servos.pop(d.id)
+                                vs = VisualServo(target_color=color)
+                                vs.start()
+                                self._visual_servos[d.id] = vs
+                                self.get_logger().info(
+                                    f"Drone {d.id}: visual servo activated for {color} marker"
+                                )
                 else:
                     d.publish_current_target()
             else:
@@ -256,21 +265,21 @@ class SwarmManager(Node):
         servo = self._visual_servos.get(self.scout.lander_id)
         if servo and servo.active:
             return
+        if self.scout.lander_id in self._pending_servos:
+            return
 
         self.assign_gps_waypoints(
             self.scout.lander_id,
-            [(sighting.lat, sighting.lon, 15.0)],
+            [(sighting.lat, sighting.lon, 8.0)],
         )
 
-        vs = VisualServo(target_color=sighting.color)
-        vs.start()
-        self._visual_servos[self.scout.lander_id] = vs
+        self._pending_servos[self.scout.lander_id] = sighting.color
 
         self.scout.mark_dispatched(sighting)
         self.get_logger().info(
             f"Lander (drone {self.scout.lander_id}) dispatched to "
             f"{sighting.color} helipad at ({sighting.lat:.6f}, {sighting.lon:.6f}) "
-            f"— visual servo will activate on arrival"
+            f"— visual servo will activate on arrival at 8m"
         )
 
     def _follow_tick(self):
