@@ -1,6 +1,6 @@
 ---
 title: Error Bible
-description: Comprehensive catalog of every non-obvious bug hit during AegisSwarm development — symptoms, root causes, and fixes
+description: Complete project error history from Day 1 (ArduPilot switch) through present — every non-obvious bug with symptoms, root causes, and fixes
 tags:
   - guide
   - troubleshooting
@@ -9,72 +9,61 @@ tags:
 ---
 # Error Bible
 
-Every non-obvious problem hit during AegisSwarm development, with symptoms, root causes, and fixes. Covers both local dev and EC2 environments. Organized by category.
+Every non-obvious problem hit during AegisSwarm development, from Day 1 (Nov 19) through present. Symptoms, root causes, and fixes. This is the single source of truth for "we already debugged this."
 
-This is the single source of truth for "we already debugged this." Check here before spending hours.
-
----
-
-## NLP / Intent Parsing
-
-### N1. LLMs cannot compute trigonometric math
-
-**The single most important lesson in this project.**
-
-**When:** You ask the LLM to compute GPS coordinates from relative commands ("go forward 10m", "face home", "point to drone 2")
-
-**Symptom:** "Go forward 10m" moves the drone way too far or in the wrong direction. "Go back 10m" goes forward. "Rotate 90 degrees" rotates to a random angle. "Point to drone 2" points somewhere random.
-
-**Root cause:** Claude (and all LLMs) cannot reliably compute `cos()`, `sin()`, `atan2()`, or any trigonometric function. The LLM was given the drone's heading in radians and asked to compute:
-```
-target_lat = current_lat + (distance * cos(heading)) / 111320
-```
-It would hallucinate the trig result. Sometimes close, usually wildly wrong. This is a fundamental LLM limitation, not a prompt engineering problem.
-
-**What we tried that didn't work:**
-- Adding detailed trig formulas to the system prompt
-- Providing worked examples with correct numbers
-- Simplifying the math to basic compass directions
-- None of these helped — the LLM simply cannot evaluate trig functions
-
-**Fix (commit `7221c6e`):** Move ALL math from the LLM to Python code. The architecture is now:
-1. **LLM extracts intent only**: `relative_direction="forward"`, `relative_distance_m=10`
-2. **Python code computes GPS**: `_resolve_goto_target()` in `web/app.py` does the actual trig
-3. **Same pattern for headings**: `face_target="home"` → `_resolve_heading()` computes bearing
-
-New schema fields added: `relative_direction`, `relative_distance_m`, `face_target`, `rotation_deg`.
-
-**Rule:** Never ask an LLM to compute coordinates, bearings, distances, or any math involving trig. Extract the intent, compute in code.
-
-### N2. NLP system prompt said "3 drones" when we have 2
-
-**When:** Always (until fixed)
-
-**Symptom:** LLM sometimes assigned drone 3 to tasks, or split work across 3 drones.
-
-**Root cause:** Copy-paste from an earlier 3-drone config. The system prompt said "3 drones available" but we only run 2.
-
-**Fix:** Changed to "2 drones available (IDs 1, 2)" in `intent_parser.py`.
+For EC2-specific issues (instance sizing, GPU X server, package mismatches), see the dedicated [EC2 Error Bible](./ec2-error-bible).
 
 ---
 
-## PX4 SITL
+## 1. ArduPilot to PX4 Switch (Day 1)
 
-### P1. vehicle_status topic renamed to vehicle_status_v1
+### 1.1 ArduPilot multi-instance SITL is unstable
 
-**When:** ROS2 node subscribes to `vehicle_status` and never gets callbacks
+**When:** Day 1 morning. Trying to run 3 ArduCopter SITL instances simultaneously.
 
-**Symptom:** Subscription callback never fires. `ros2 topic list` shows `vehicle_status_v1` but no `vehicle_status`. No error message — just silence.
+**Symptom:** Instances crash, interfere with each other, ports collide. Single instance works fine but multi-drone is unusable.
 
-**Root cause:** PX4 v1.16 renamed the topic. No deprecation warning.
+**Root cause:** ArduPilot's sim_vehicle.py wasn't designed for reliable multi-instance operation. Instance isolation is poor — shared state, port conflicts, and race conditions between processes.
 
-**Fix:** Subscribe to `/px4_N/fmu/out/vehicle_status_v1`.
+**What we tried:** Launched 3 separate sim_vehicle.py with different SYSID_THISMAV and ports. Instances would start but randomly crash or lose MAVLink heartbeats.
 
-### P2. Integer params need byte-level encoding via pymavlink
+**Fix:** Switched to PX4 v1.16 SITL. PX4's multi-instance support is first-class: `PX4_SYS_AUTOSTART`, per-instance directories, and native Gazebo Harmonic integration. Built PX4 from source, launched 3-drone swarm on first try with correct env vars.
 
-**When:** Setting PX4 parameters like `SDLOG_MODE`, `SYS_HAS_MAG` via `param_set_send`
+**Decision:** ArduPilot abandoned entirely. All ArduPilot code (drone.py, mavlink_bridge.py, docker-compose.yml, 14 files total) later deleted in Day 3 cleanup.
 
-**Symptom:** Parameters appear to set (ACK received) but have garbage values. PX4 behavior doesn't change.
+### 1.2 PX4 Gazebo model spawning needs specific env vars
+
+**When:** Day 1. First attempt at multi-drone PX4 SITL.
+
+**Symptom:** Only drone 1 appears in Gazebo. Drones 2+ either don't spawn or PX4 can't find them.
+
+**Root cause:** PX4 multi-drone spawning has an asymmetric pattern:
+- Drone 1: `PX4_SIM_MODEL=gz_x500` starts both Gazebo AND the first model
+- Drones 2+: need `PX4_GZ_STANDALONE=1` (connect to existing Gazebo, don't start a new one) + `PX4_GZ_MODEL_NAME` (which model to bind to)
+
+But `PX4_GZ_STANDALONE=1` does NOT reliably auto-spawn the model. The model must already exist in the sim.
+
+**Fix:** Spawn model via `gz service -s "/world/$WORLD/create"` BEFORE starting the PX4 instance. 8s sleep between spawns to let Gazebo settle. This pattern is now in both `start_px4_swarm.sh` and `ec2_launch.sh`.
+
+---
+
+## 2. PX4 ROS2 Integration (Day 1 Evening)
+
+### 2.1 vehicle_status topic renamed to vehicle_status_v1
+
+**When:** Day 1 evening. ROS2 node subscribes to `vehicle_status` and arming state is never detected.
+
+**Symptom:** Subscription callback never fires. `ros2 topic list` shows `vehicle_status_v1` but no `vehicle_status`. No error — just silence. Drones never arm because we never see the status update.
+
+**Root cause:** PX4 v1.16 renamed the topic. No deprecation warning, no migration note in their changelog.
+
+**Fix:** Subscribe to `/px4_N/fmu/out/vehicle_status_v1`. The message type (`px4_msgs/msg/VehicleStatus`) is unchanged — only the topic name changed.
+
+### 2.2 Integer params need byte-level encoding via pymavlink
+
+**When:** Day 1-3. Setting PX4 parameters like `SDLOG_MODE`, `SYS_HAS_MAG`, `COM_ARM_WO_GPS` via pymavlink.
+
+**Symptom:** Parameters appear to set (ACK received) but have garbage values. PX4 behavior doesn't change. Logging stays on even after setting `SDLOG_MODE=-1`.
 
 **Root cause:** `param_set_send` with `MAV_PARAM_TYPE_REAL32` interprets the value as a float. For integer params, the raw bytes must be reinterpreted:
 ```python
@@ -82,185 +71,181 @@ import struct
 float_val = struct.unpack('f', struct.pack('I', int(value)))[0]
 ```
 
-**Fix:** `scripts/set_px4_params.py` handles this. Also: `struct.pack('I', -1)` crashes because unsigned int can't hold -1 — use the correct positive value.
+Also: `struct.pack('I', -1)` crashes because unsigned int can't hold -1. Must use the correct positive equivalent.
 
-### P3. Flight logs eat 27+ GB of disk in hours
+**Fix:** `scripts/set_px4_params.py` handles all this correctly now.
 
-**When:** PX4 runs for more than a few hours (even idle)
+### 2.3 Force-arm needed in SITL (param2=21196)
 
-**Symptom:** `df -h /` shows disk filling up. `.ulg` files in `~/PX4-Autopilot/build/px4_sitl_default/rootfs/*/log/`.
+**When:** Day 1. Arm command returns DENIED even after disabling all preflight check params.
 
-**Root cause:** PX4 writes flight logs continuously by default. 3 idle drones = 27+ GB in 7.5 hours.
+**Symptom:** `pre_flight_checks_pass: false` persists even with `SYS_HAS_MAG=0`, `COM_ARM_WO_GPS=1`, etc.
 
-**Fix:** `SDLOG_MODE=-1` disables logging (set via `set_px4_params.py`). Start scripts clear old logs on launch.
+**Root cause:** PX4 SITL internal state doesn't update consistently after parameter changes. Some checks are hard-coded.
 
-**Critical gotcha:** If you `rm` log files while PX4 is running, the disk space is NOT freed — processes hold open file descriptors. Kill PX4 first, then delete.
+**Fix:** Use force-arm: set `param2=21196` in the arm command. This bypasses all preflight checks. Only use in SITL.
 
-### P4. PX4 stdout logs filled disk to 0 bytes
+### 2.4 SYS_HAS_MAG=0 breaks EKF yaw alignment
 
-**When:** PX4 ran for extended period with stdout redirected to `/tmp/px4_drone*.log`
+**When:** Day 3 live testing. Set `SYS_HAS_MAG=0` to disable magnetometer check.
 
-**Symptom:** Disk at 0 bytes free. Claude Code can't start. System barely functional.
+**Symptom:** Drones arm and take off but yaw is random/unstable. Formation flying looks wrong because headings are inconsistent.
 
-**Root cause:** `start_px4_swarm.sh` was redirecting PX4 stdout to `/tmp/*.log` with no size limit. Two PX4 instances produced 11 GB each (22 GB total) in `/tmp`.
+**Root cause:** Setting `SYS_HAS_MAG=0` tells the EKF there's no magnetometer, so it can't align yaw. The simulated magnetometer actually works fine in SITL.
 
-**Fix:** Redirect PX4 stdout to `/dev/null`. We don't need PX4 stdout — useful diagnostics are in ROS2 topics. Created `scripts/cleanup_disk.sh` for emergency recovery.
-
-### P5. Force-arm needed in SITL
-
-**When:** Trying to arm drones in PX4 SITL
-
-**Symptom:** Arm command returns `DENIED` even after disabling all preflight check params (`SYS_HAS_MAG=0`, etc.).
-
-**Root cause:** `pre_flight_checks_pass: false` persists in SITL even with checks disabled. PX4 internal state doesn't update.
-
-**Fix:** Use force-arm: `param2=21196` in the arm command.
-
-### P6. Multi-drone spawn order matters
-
-**When:** Starting drone 2+ in multi-drone SITL
-
-**Symptom:** Drone 2 starts but isn't visible in Gazebo. EKF errors because there's no physics body.
-
-**Root cause:** `PX4_GZ_STANDALONE=1` tells PX4 to connect to existing Gazebo but does NOT reliably spawn the model.
-
-**Fix:** Spawn model via `gz service -s "/world/$WORLD/create"` BEFORE starting the PX4 instance. 8s sleep between spawns.
-
-### P7. SYS_HAS_MAG=0 breaks EKF yaw alignment
-
-**When:** Disabling magnetometer check for SITL
-
-**Symptom:** Drones arm and take off but yaw is random/unstable.
-
-**Root cause:** Setting `SYS_HAS_MAG=0` tells the EKF there's no magnetometer, so it can't align yaw properly.
-
-**Fix:** Keep `SYS_HAS_MAG=1` (the simulated magnetometer works fine in SITL). Only disable checks that actually fail.
-
-### P8. PX4_GZ_WORLD not passed to standalone instances
-
-**When:** Starting drones 2+ with `PX4_GZ_STANDALONE=1`
-
-**Symptom:** Drone connects to Gazebo but to world "default" instead of the custom world. Camera topics don't match.
-
-**Root cause:** The env var `PX4_GZ_WORLD` was only set for drone 1's launch. Standalone instances need it too to find the correct world.
-
-**Fix:** Set `PX4_GZ_WORLD` for all PX4 instances, not just the first one.
+**Fix:** Keep `SYS_HAS_MAG=1`. Only disable checks that actually fail. Use force-arm (2.3) to bypass the remaining failures.
 
 ---
 
-## Gazebo + ROS2 Bridge
+## 3. Disk Space (Day 1, Day 4)
 
-### G1. ros_gz Fortress vs Harmonic — zero camera frames (SILENT)
+### 3.1 PX4 flight logs eat 27+ GB of disk in hours
 
-**The hardest bug in the project. 3+ hours to diagnose because there are ZERO error messages.**
+**When:** Day 1 evening. First discovered after leaving 3 PX4 instances running.
 
-**When:** Camera bridge is running, topic exists, but no images flow
+**Symptom:** `df -h /` shows disk filling up rapidly. `.ulg` files in `~/PX4-Autopilot/build/px4_sitl_default/rootfs/*/log/` grow continuously.
 
-**Symptom:** `ros2 topic hz` shows 0 Hz. Bridge process is alive. Publisher exists. Gazebo camera renders fine. No errors anywhere.
+**Root cause:** PX4 writes flight logs by default. 3 idle drones generated 27+ GB in 7.5 hours.
 
-**Root cause:** `ros-humble-ros-gz-image` is compiled against Gazebo Fortress (gz-transport12). We run Harmonic (gz-transport13). The binary links against the wrong transport — creates a subscriber that connects to nothing, publishes nothing. Complete silence.
+**Fix:** `SDLOG_MODE=-1` disables logging (set via `set_px4_params.py`). Start scripts clear old logs on launch.
+
+**Critical gotcha:** If you `rm` log files while PX4 is running, the disk space is NOT freed — processes hold open file descriptors. Must kill PX4 first, then delete files, then verify with `df -h`.
+
+### 3.2 PX4 stdout logs filled disk to 0 bytes free
+
+**When:** Day 4. PX4 ran for extended period between sessions.
+
+**Symptom:** Disk at 0 bytes free. Claude Code can't even start. System barely functional.
+
+**Root cause:** `start_px4_swarm.sh` redirected PX4 stdout to `/tmp/px4_drone*.log` with no rotation or size limit. Two PX4 instances produced 11 GB each (22 GB total).
+
+**Fix:** Redirect PX4 stdout to `/dev/null`. PX4 stdout is noise — useful diagnostics are in ROS2 topics and `set_px4_params.py` output. Created `scripts/cleanup_disk.sh` for emergency recovery.
+
+---
+
+## 4. Camera Bridge (Day 2)
+
+### 4.1 ros_gz Fortress vs Harmonic — zero camera frames (SILENT)
+
+**The hardest bug in the entire project. Cost 3+ hours because there are ZERO error messages.**
+
+**When:** Day 2. Camera bridge is running, ROS2 topic exists, but no images flow.
+
+**Symptom:**
+- `ros2 topic hz /world/.../imager/image` shows **0 Hz**
+- Bridge process is alive (`ps aux | grep image_bridge`)
+- ROS2 publisher exists (`ros2 topic info` shows 1 publisher)
+- Gazebo camera is rendering
+- **No error messages anywhere** — not in stdout, not in ROS2 logs, nothing
+
+**Root cause:** The default Ubuntu/ROS2 package `ros-humble-ros-gz-image` is compiled against **Gazebo Fortress** (gz-transport12). We run **Gazebo Harmonic** (gz-transport13). The binary links against the wrong transport library. It creates a Gazebo subscriber that connects to nothing, and a ROS2 publisher that publishes nothing. Complete silence.
+
+**How we diagnosed it:** Compared package versions. Local had `ros-humble-ros-gzharmonic-image`, the failing setup had `ros-humble-ros-gz-image`. The package names differ by one word but are completely incompatible.
+
+**Resources:** The PX4 forums had similar reports — https://discuss.px4.io/t/ros-gz-bridge-not-working-unable-to-use-rviz2-to-fetch-px4-x500-mono-cam-image-topic/44447 — which confirmed the Fortress/Harmonic transport mismatch as the root cause.
 
 **Fix:**
 ```bash
-sudo apt-get install -y \
+# Add OSRF Gazebo repo (needed for Harmonic packages)
+sudo wget https://packages.osrfoundation.org/gazebo.gpg \
+  -O /usr/share/keyrings/pkgs-osrf-archive-keyring.gpg
+echo "deb [arch=amd64 signed-by=/usr/share/keyrings/pkgs-osrf-archive-keyring.gpg] \
+  http://packages.osrfoundation.org/gazebo/ubuntu-stable jammy main" \
+  | sudo tee /etc/apt/sources.list.d/gazebo-stable.list
+
+sudo apt-get update
+sudo apt-get install -y --no-install-recommends \
   ros-humble-ros-gzharmonic-image \
   ros-humble-ros-gzharmonic-bridge \
   ros-humble-ros-gzharmonic-interfaces
 ```
 
-**Verify:** `dpkg -l | grep gzharmonic` should show 3 packages.
+The `--no-install-recommends` is important — the meta-package has stale optional deps that cause `apt 404` errors.
 
-### G2. Camera bridge wrong argument format
+**Verify:** `dpkg -l | grep gzharmonic` should show the 3 packages. `ros2 topic hz` on the camera topic should show > 0.
 
-**When:** Starting `ros_gz_image image_bridge`
+**This bug was hit TWICE:** once on local (Day 2) and again on EC2 (Day 8). Both times it was silent. The EC2 instance had the wrong packages installed by default.
 
-**Symptom:** Two topics per camera (input and output). CC subscribes to the wrong one.
+### 4.2 Camera bridge wrong argument format — split topics
 
-**Root cause:** Two-arg form creates a remapping: `image_bridge "/gz/topic" "/ros/topic"` (WRONG). Single-arg form uses standard naming: `image_bridge "/gz/topic"` (CORRECT).
+**When:** Day 2 / Day 8 EC2. Starting `ros_gz_image image_bridge`.
+
+**Symptom:** `ros2 topic list` shows two topics per camera: an "input" and an "output" version. Command Center subscribes to the wrong one.
+
+**Root cause:** Two-arg form creates a remapping:
+```bash
+# WRONG — creates split input/output topics
+ros2 run ros_gz_image image_bridge "/gz/topic" "/ros/topic"
+
+# CORRECT — single arg, standard topic naming
+ros2 run ros_gz_image image_bridge "/gz/topic"
+```
 
 **Fix:** Always use single-argument form.
 
-### G3. Camera topic discovery matches wrong variants
+### 4.3 apt 404 errors installing ros-gzharmonic packages
 
-**When:** Command Center starts, discovers camera topics
+**When:** Day 2. First attempt to install the correct Harmonic packages.
 
-**Symptom:** Cameras show "NO SIGNAL". CC logs show subscription to `/imager/image/theora` instead of `/imager/image`.
+**Symptom:** `apt-get install ros-humble-ros-gzharmonic-image` fails with 404 for some dependency packages.
 
-**Root cause:** Filter `"imager/image" in t` also matched `/theora`, `/compressed`, `/compressedDepth`. Dict overwrites with last match.
+**Root cause:** The meta-package recommends optional dependencies that aren't available in all repos.
 
-**Fix:** `t.endswith("imager/image")` in `start_command_center.py`.
-
-### G4. ROS2 daemon stuck after crashes
-
-**When:** Running `ros2 topic list` after OOM kill or process crash
-
-**Symptom:** `xmlrpc.client.Fault` traceback.
-
-**Root cause:** Daemon caches stale node discovery state.
-
-**Fix:** `ros2 daemon stop && ros2 daemon start`
+**Fix:** Use `--no-install-recommends` flag.
 
 ---
 
-## Command Center / Web UI
+## 5. Camera Performance (Day 4)
 
-### C1. Copy button fails on HTTP (non-localhost)
+### 5.1 Three cameras overwhelm local GPU
 
-**When:** Clicking "Copy Logs" in the Command Center served over HTTP on EC2
+**When:** Day 4. All 3 drones had camera models.
 
-**Symptom:** Nothing copies to clipboard. No error visible to user (silent fail in JS console: `navigator.clipboard is undefined`).
+**Symptom:** Gazebo becomes choppy. Frame rate drops below usable. System becomes unresponsive.
 
-**Root cause:** `navigator.clipboard.writeText()` requires a secure context — HTTPS or localhost. EC2 Command Center is accessed via `http://<IP>:8080`.
+**Root cause:** Gazebo renders each camera viewport independently on the GPU. 3 cameras at 1280x960 is too much for a laptop RTX 2060.
 
-**Fix (commit `8d6a22b`):** Textarea fallback:
-```javascript
-if (navigator.clipboard && window.isSecureContext) {
-  navigator.clipboard.writeText(text);
-} else {
-  const ta = document.createElement('textarea');
-  ta.value = text;
-  document.body.appendChild(ta);
-  ta.select();
-  document.execCommand('copy');
-  document.body.removeChild(ta);
-}
-```
+**Fix:** Switched to 1-camera config (only drone 1 gets camera). Later: moved to EC2 g5.4xlarge with A10G GPU for multi-camera. Also downscaled from 1280x960 to 480x360, JPEG quality 50, throttled to 4fps.
 
-### C2. Phantom 3rd drone in UI
+### 5.2 Command Center starts before camera bridge is registered
 
-**When:** CC shows 3 drone cards but only 2 PX4 instances running
+**When:** Day 4. Camera discovery returns empty list.
 
-**Symptom:** Drone 3 card shows zero telemetry, never arms, stuck offline.
+**Symptom:** CC logs show 0 cameras discovered. The camera bridge process IS running, but the topic hasn't been registered in ROS2 DDS yet.
 
-**Root cause:** Both `SwarmManager` and `start_command_center.py` defaulted to `--drones 3`.
+**Root cause:** Race condition — CC starts and queries `ros2 topic list` before the bridge has finished advertising its topic.
 
-**Fix:** Default changed to 2. Use `--drones N` or `NUM_DRONES=N` to override.
+**Fix:** Added retry/delay in camera discovery. Also: start camera bridges before the Command Center in the launch script.
 
-### C3. Drone returning to origin after task completion
+---
 
-**When:** Drone finishes a waypoint mission
+## 6. SAR Village + Multi-Drone (Day 5)
 
-**Symptom:** Drone flies back to (0, 0) after completing its assigned task.
+### 6.1 PX4_GZ_WORLD not passed to standalone instances
 
-**Root cause:** Idle loop was sending drone to coordinates (0, 0) instead of holding current position.
+**When:** Day 5. Drones 2/3 connect to Gazebo but to world "default" instead of "sar_village".
 
-**Fix:** Idle loop now holds current position with `_hold_yaw` dict preserving last heading.
+**Symptom:** Drones are in the wrong world. Camera topics don't exist for the expected world name.
 
-### C4. YOLO toggle kills camera feeds
+**Root cause:** `PX4_GZ_WORLD` was only set for drone 1's launch. Standalone instances (drones 2+) need it too.
 
-**When:** Toggling YOLO detection on/off in the UI
+**Fix:** Set `PX4_GZ_WORLD` for ALL PX4 instances. Updated `start_px4_swarm.sh`.
 
-**Symptom:** Camera feeds freeze or disconnect after toggle.
+### 6.2 Per-drone land command lands all drones
 
-**Root cause:** Browser connection limit — toggling recreated MJPEG connections without closing old ones.
+**When:** Day 5. "Land drone 1" lands all 3 drones.
 
-**Fix:** Properly close old stream connections before creating new ones. Added `raw` query param to camera endpoint.
+**Symptom:** Land command sent to drone 1 also causes drones 2 and 3 to land.
 
-### C5. Collision avoidance log spam freezes browser
+**Root cause:** `command_land()` didn't filter by drone ID — it sent land to all drones in the swarm.
 
-**When:** Multiple drones flying with collision avoidance enabled
+**Fix:** Added drone ID filtering. `_landing_ids` set tracks which drones are actively landing.
 
-**Symptom:** Browser tab freezes. System logs panel overwhelmed.
+### 6.3 Collision avoidance log spam freezes browser
+
+**When:** Day 5. Multiple drones flying near each other.
+
+**Symptom:** Browser tab freezes completely. System logs panel overwhelmed.
 
 **Root cause:** Collision avoidance emitted 30 messages/sec via WebSocket. Browser couldn't render that fast.
 
@@ -268,11 +253,85 @@ if (navigator.clipboard && window.isSecureContext) {
 
 ---
 
-## Swarm / Flight Control
+## 7. End-to-End Pipeline (Day 3)
 
-### S1. drone.lat vs drone.pos.lat crash
+### 7.1 FleetManager.is_available excluded ARMED drones
 
-**When:** Executing GOTO or LOITER commands
+**When:** Day 3 live test. "Fly triangle formation" after drones are armed.
+
+**Symptom:** No drones allocated. Error: "no available drones."
+
+**Root cause:** `is_available()` checked for IDLE state only. After arming, drones are in ARMED state — which was considered unavailable.
+
+**Fix:** Include ARMED and IN_FLIGHT drones in availability check.
+
+### 7.2 MissionExecutor required center_point for formations
+
+**When:** Day 3 live test. "Fly triangle formation" with no location specified.
+
+**Symptom:** Crash or no waypoints generated.
+
+**Root cause:** Formation planner expected a `center_point` GPS coordinate even for relative formations.
+
+**Fix:** Default `center_point` to current swarm centroid when not provided.
+
+### 7.3 altitude_agl_m validation rejected 0.0 for land commands
+
+**When:** Day 3. LLM correctly returns `altitude_agl_m: 0.0` for land commands.
+
+**Symptom:** Pydantic validation error on the LLM response.
+
+**Root cause:** Field had `ge=1.0` (minimum 1 meter). Land commands need 0.
+
+**Fix:** Changed to `ge=0.0`.
+
+---
+
+## 8. State Machine + UI (Day 7)
+
+### 8.1 Takeoff not working after boot
+
+**When:** Day 7. Sending "takeoff" after PX4 boots.
+
+**Symptom:** Nothing happens. No error, no movement.
+
+**Root cause:** Swarm state machine auto-progressed past PREFLIGHT to IN_FLIGHT in ~5s. `command_takeoff()` had no handler for IN_FLIGHT state, so arm commands were never processed.
+
+**Fix:** Rewrote state machine to be command-driven: PREFLIGHT no longer auto-arms, waits for explicit takeoff. Tracks `_landing_ids` and `_arming_ids` for per-drone operations.
+
+### 8.2 Drone returning to origin after task completion
+
+**When:** Day 7. Drone finishes a waypoint mission.
+
+**Symptom:** Drone flies back to (0, 0) coordinates.
+
+**Root cause:** Idle loop sent drone to coordinates (0, 0) instead of holding current position.
+
+**Fix:** Idle loop now holds current position.
+
+### 8.3 Yaw overwritten by idle loop
+
+**When:** Day 7. Setting heading, then drone slowly rotates back.
+
+**Symptom:** `set_heading` works momentarily then drone yaws back.
+
+**Root cause:** Idle hold loop sent position commands that included the original heading, overwriting the new one.
+
+**Fix:** Added `_hold_yaw` dict that stores the last commanded heading per drone.
+
+### 8.4 YOLO toggle kills camera feeds
+
+**When:** Day 7. Toggling YOLO on/off in the UI.
+
+**Symptom:** Camera feeds freeze after toggle.
+
+**Root cause:** Browser connection limit — toggling recreated MJPEG connections without closing old ones.
+
+**Fix:** Close old stream connections before creating new ones. Added `raw` query param to camera endpoint.
+
+### 8.5 drone.lat vs drone.pos.lat crash
+
+**When:** Day 7. Executing GOTO or LOITER commands.
 
 **Symptom:** `AttributeError: 'PX4Drone' object has no attribute 'lat'`
 
@@ -280,109 +339,102 @@ if (navigator.clipboard && window.isSecureContext) {
 
 **Fix:** Use `drone.pos.lat`, `drone.pos.lon`, `drone.pos.alt` everywhere.
 
-### S2. Takeoff not working after boot
+### 8.6 Phantom 3rd drone in UI
 
-**When:** Sending "takeoff" command after PX4 boots
+**When:** Day 7. CC shows 3 drone cards but only 2 PX4 instances running.
 
-**Symptom:** Nothing happens. No error, no movement.
+**Root cause:** Both `SwarmManager` and `start_command_center.py` defaulted to `--drones 3`.
 
-**Root cause:** `command_takeoff()` had no handler for `IN_FLIGHT` state. The swarm auto-progressed past `PREFLIGHT` in ~5s, so arm commands were never processed.
-
-**Fix:** Rewrote state machine to be command-driven: `PREFLIGHT` no longer auto-arms, waits for explicit takeoff command. Tracks `_landing_ids` and `_arming_ids` for per-drone operations.
-
-### S3. Yaw overwritten by idle loop
-
-**When:** Setting heading, then drone slowly rotates back
-
-**Symptom:** `set_heading` works momentarily then drone yaws back to original heading.
-
-**Root cause:** Idle hold loop was sending position commands that included the original heading, overwriting the new one.
-
-**Fix:** Added `_hold_yaw` dict that stores the last commanded heading per drone. Idle loop uses this.
+**Fix:** Default changed to 2.
 
 ---
 
-## EC2-Specific Issues
+## 9. Camera Topic Discovery (Day 5 / Day 8)
 
-### E1. OOM on g5.2xlarge (32GB)
+### 9.1 Topic filter matches wrong variants
 
-**Symptom:** Everything starts, SSH freezes, processes die.
+**When:** Day 8 on EC2. Cameras show "NO SIGNAL".
 
-**Root cause:** Gazebo + 2 camera drones + GPU rendering = ~27GB RAM. No headroom on 32GB.
+**Symptom:** CC logs show subscription to `/imager/image/theora` instead of `/imager/image`.
 
-**Fix:** Use g5.4xlarge (64GB). Add 8GB swap + sshd OOM protection.
+**Root cause:** Filter `"imager/image" in t` also matched `/theora`, `/compressed`, `/compressedDepth`. Python dict overwrites with the last match.
 
-### E2. No GPU X server = black cameras
-
-**Symptom:** Camera bridge running but images are black or 0 Hz.
-
-**Root cause:** Gazebo camera sensors need GPU rendering via OpenGL. Without X server on GPU, no rendering context.
-
-**Fix:** `sudo nohup X :0 -config /etc/X11/xorg.conf` before launching Gazebo.
-
-### E3. Python ABI mismatch (cpython-311 vs 310)
-
-**Symptom:** `ImportError` referencing cpython-311 shared objects.
-
-**Root cause:** AWS AMI ships Python 3.11 as `python3`. ROS2 Humble needs 3.10.
-
-**Fix:** Use `python3.10` explicitly on EC2.
-
-### E4. setuptools conflict from ultralytics
-
-**Symptom:** `colcon build` crashes after `pip install ultralytics`.
-
-**Root cause:** ultralytics pulls setuptools>=84.0.0 which breaks colcon.
-
-**Fix:** `pip install setuptools==75.0.0` after any ultralytics install.
-
-### E5. Scripts in /tmp wiped on reboot
-
-**Symptom:** `bash /tmp/launch_v3.sh` → "No such file or directory" after reboot.
-
-**Root cause:** `/tmp` is tmpfs on EC2.
-
-**Fix:** All scripts live in repo `scripts/`. Never put anything important in `/tmp`.
-
-### E6. IP changes on every stop/start
-
-**When:** Stopping instance to save money, restarting later.
-
-**Fix (workaround):**
-```bash
-aws ec2 describe-instances --instance-ids i-0005c4f8965277c95 \
-  --region us-east-1 --query 'Reservations[0].Instances[0].PublicIpAddress' --output text
-```
-
-### E7. rosidl_generator_rs build race condition
-
-**Symptom:** `colcon build` for px4_msgs fails intermittently with Rust errors.
-
-**Fix:** Neutered on EC2 by replacing executable with no-ops. Or build single-threaded: `MAKEFLAGS='-j1' colcon build --packages-select px4_msgs --executor sequential`.
+**Fix:** `t.endswith("imager/image")` in `start_command_center.py`.
 
 ---
 
-## Build System / Environment
+## 10. NLP / Intent Parsing (Day 9)
 
-### B1. FleetManager.is_available excluded ARMED drones
+### 10.1 LLMs cannot compute trigonometric math
 
-**When:** Requesting formation flight after drones are armed
+**The single most important architectural lesson in this project.**
 
-**Symptom:** No drones allocated to the mission. Error: "no available drones."
+**When:** Day 9. All relative commands broken: "go forward 10m", "face home", "point to drone 2".
 
-**Root cause:** `is_available()` checked for IDLE state only. ARMED drones are available for missions.
+**Symptom:** "Go forward 10m" moves the drone way too far or in the wrong direction. "Go back 10m" goes forward. "Rotate 90 degrees" rotates to a random angle. "Point to drone 2" points somewhere random.
 
-**Fix:** Include ARMED and IN_FLIGHT drones in availability check.
+**Root cause:** Claude (and all LLMs) cannot reliably compute `cos()`, `sin()`, `atan2()`, or any trigonometric function. The LLM was given the drone's heading in radians and asked to compute target GPS. It hallucinated the trig results. Sometimes close, usually wildly wrong. This is a fundamental LLM limitation, not a prompt engineering problem.
 
-### B2. MissionExecutor required center_point for formations
+**What we tried that didn't work:**
+- Adding detailed trig formulas to the system prompt (commit `7585854`)
+- Providing worked examples with correct numbers
+- Simplifying the math to basic compass directions
+- None of these helped — the LLM simply cannot evaluate trig functions
 
-**When:** Requesting "fly triangle formation"
+**Fix (commit `7221c6e`):** Redesigned the architecture to split intent extraction from coordinate computation:
+1. **LLM extracts intent only**: `relative_direction="forward"`, `relative_distance_m=10`
+2. **Python code computes GPS**: `_resolve_goto_target()` in `web/app.py` does actual trig
+3. **Same for headings**: `face_target="home"` -> `_resolve_heading()` computes bearing
 
-**Symptom:** Crash or no waypoints generated.
+New schema fields: `relative_direction`, `relative_distance_m`, `face_target`, `rotation_deg`.
 
-**Root cause:** Formation planner expected a `center_point` GPS coordinate even though the formation should center on the current swarm position.
+**Rule:** Never ask an LLM to compute coordinates, bearings, distances, or any math involving trig. Extract the intent, compute in code.
 
-**Fix:** Default `center_point` to current swarm centroid when not provided.
+### 10.2 NLP system prompt said "3 drones" when we have 2
+
+**When:** Day 9. LLM sometimes assigned drone 3 to tasks.
+
+**Root cause:** Copy-paste from an earlier 3-drone config.
+
+**Fix:** Changed to "2 drones available (IDs 1, 2)" in `intent_parser.py`.
+
+---
+
+## 11. Command Center / Web (Day 7-9)
+
+### 11.1 Copy button fails on HTTP (non-localhost)
+
+**When:** Day 9. Clicking "Copy Logs" on EC2 Command Center (HTTP).
+
+**Symptom:** Nothing copies. Silent fail — `navigator.clipboard` is undefined.
+
+**Root cause:** `navigator.clipboard.writeText()` requires a secure context — HTTPS or localhost.
+
+**Fix (commit `8d6a22b`):** Textarea fallback using `document.execCommand('copy')`.
+
+---
+
+## 12. Build System
+
+### 12.1 Config path resolution after project flatten
+
+**When:** Day 3. After flattening `src/drone_vla/` to `drone_vla/`.
+
+**Symptom:** Config file not found on startup.
+
+**Root cause:** Path resolution used `parents[2]` to reach project root. After removing the `src/` nesting level, it needed `parents[1]`.
+
+**Fix:** Updated path resolution in config loader.
+
+### 12.2 Camera memory leak at high resolution
+
+**When:** Day 8+. Camera feeds slowly consuming more memory.
+
+**Symptom:** Memory usage grows over time. Eventually OOM on constrained instances.
+
+**Root cause:** Camera frames buffered at full resolution (1280x960). With multiple cameras, the buffer grows faster than it's consumed.
+
+**Fix (commit `8634074`):** Reduced resolution to 640x480, rate to 5fps.
 
 ---
 
@@ -391,10 +443,11 @@ aws ec2 describe-instances --instance-ids i-0005c4f8965277c95 \
 When something's broken, check in this order:
 
 1. **Disk space**: `df -h /` — do NOT start anything if < 5GB free
-2. **Processes alive**: `pgrep -f "px4\|gz sim\|MicroXRCE"` 
+2. **Processes alive**: `pgrep -f "px4\|gz sim\|MicroXRCE"`
 3. **ROS2 healthy**: `ros2 daemon stop && ros2 daemon start && ros2 topic list`
-4. **Camera bridge**: `ros2 topic hz /world/.../imager/image` — should show > 0
-5. **NLP returning valid JSON**: Check CC system logs for parsed intent
-6. **Swarm state**: Check CC telemetry panel for drone states
+4. **Camera bridge packages**: `dpkg -l | grep gzharmonic` — must show 3 packages
+5. **Camera bridge running**: `ros2 topic hz /world/.../imager/image` — should show > 0
+6. **NLP returning valid JSON**: Check CC system logs for parsed intent
+7. **Swarm state**: Check CC telemetry panel for drone states
 
-For EC2-specific diagnostics, see also the [EC2 Error Bible](/guides/ec2-error-bible) which has the full 10-step checklist.
+For EC2-specific diagnostics, see the [EC2 Error Bible](./ec2-error-bible) which has a 10-step checklist.
