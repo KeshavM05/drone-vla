@@ -80,6 +80,8 @@ class SwarmManager(Node):
         self._state_start = time.time()
         self._tasks: dict[int, DroneTask] = {}
         self._hold_yaw: dict[int, float] = {}
+        self._hold_alt: dict[int, float] = {}
+        self._yaw_rotate: dict[int, dict] = {}
         self._visual_servos: dict[int, VisualServo] = {}
         self._pending_servos: dict[int, str] = {}
         self._follow_targets: dict[int, tuple[int, float]] = {}
@@ -162,9 +164,12 @@ class SwarmManager(Node):
                     f"pos_valid={d.pos.valid}"
                 )
 
+    def _get_hold_alt_ned(self, drone_id: int) -> float:
+        return self._hold_alt.get(drone_id, self.ca.assigned_altitude_ned(drone_id))
+
     def _handle_arming(self):
         for d in self.drones:
-            z = self.ca.assigned_altitude_ned(d.id)
+            z = self._get_hold_alt_ned(d.id)
             d.publish_trajectory(0.0, 0.0, z, 0.0)
 
         arming_drones = [d for d in self.drones if d.id in self._arming_ids]
@@ -181,7 +186,7 @@ class SwarmManager(Node):
 
     def _handle_armed(self):
         for d in self.drones:
-            z = self.ca.assigned_altitude_ned(d.id)
+            z = self._get_hold_alt_ned(d.id)
             d.publish_trajectory(0.0, 0.0, z, 0.0)
             self._hold_yaw[d.id] = 0.0
         if self._elapsed() > 1.0:
@@ -239,8 +244,18 @@ class SwarmManager(Node):
                 else:
                     d.publish_current_target()
             else:
-                z = self.ca.assigned_altitude_ned(d.id)
+                z = self._get_hold_alt_ned(d.id)
                 yaw = self._hold_yaw.get(d.id, float("nan"))
+                if d.id in self._yaw_rotate:
+                    rot = self._yaw_rotate[d.id]
+                    step_deg = rot["rate_dps"] * 0.1 * rot["direction"]
+                    current = self._hold_yaw.get(d.id, 0.0)
+                    yaw = current + math.radians(step_deg)
+                    self._hold_yaw[d.id] = yaw
+                    rot["remaining_deg"] -= abs(step_deg)
+                    if rot["remaining_deg"] <= 0:
+                        del self._yaw_rotate[d.id]
+                        self.get_logger().info(f"Drone {d.id}: yaw rotation complete")
                 if d.pos.valid:
                     d.publish_trajectory(d.pos.x, d.pos.y, z, yaw)
                 else:
@@ -418,18 +433,22 @@ class SwarmManager(Node):
         for drone_id, (x, y, z) in positions.items():
             self.assign_task(drone_id, [(x, y, z)])
 
-    def command_takeoff(self, drone_ids: list[int] | None = None):
+    def command_takeoff(self, drone_ids: list[int] | None = None, altitude_m: float | None = None):
         targets = (
             [d for d in self.drones if d.id in drone_ids]
             if drone_ids
             else self.drones
         )
+        if altitude_m is not None:
+            for d in targets:
+                self._hold_alt[d.id] = -altitude_m
         self._arming_ids = {d.id for d in targets}
         for d in targets:
             d.set_offboard_mode()
             d.arm(force=True)
             self._landing_ids.discard(d.id)
-            self.get_logger().info(f"Drone {d.id}: arm + offboard for takeoff")
+            alt_str = f" to {altitude_m:.0f}m" if altitude_m else ""
+            self.get_logger().info(f"Drone {d.id}: arm + offboard for takeoff{alt_str}")
         self._armed_sent = True
         self._set_state(SwarmState.ARMING)
 
@@ -451,11 +470,26 @@ class SwarmManager(Node):
         yaw_rad = math.radians(heading_deg) % (2 * math.pi)
         ned_yaw = yaw_rad if yaw_rad <= math.pi else yaw_rad - 2 * math.pi
         self._hold_yaw[drone_id] = ned_yaw
-        z = self.ca.assigned_altitude_ned(drone_id)
+        self._yaw_rotate.pop(drone_id, None)
+        z = self._get_hold_alt_ned(drone_id)
         drone.publish_trajectory(drone.pos.x, drone.pos.y, z, ned_yaw)
         self._tasks.pop(drone_id, None)
         self.get_logger().info(
             f"Drone {drone_id}: yaw to {heading_deg:.0f}° (NED {math.degrees(ned_yaw):.0f}°)"
+        )
+
+    def command_yaw_rotate(self, drone_id: int, degrees: float, rate_dps: float = 15.0):
+        drone = next((d for d in self.drones if d.id == drone_id), None)
+        if not drone:
+            return
+        self._yaw_rotate[drone_id] = {
+            "remaining_deg": abs(degrees),
+            "rate_dps": rate_dps,
+            "direction": 1 if degrees >= 0 else -1,
+        }
+        self._tasks.pop(drone_id, None)
+        self.get_logger().info(
+            f"Drone {drone_id}: rotating {degrees:.0f}° at {rate_dps:.0f}°/s"
         )
 
     def set_detector(self, detector):

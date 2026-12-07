@@ -178,8 +178,10 @@ class SwarmBridge:
 
         if mt == MissionType.TAKEOFF:
             drone_ids = cmd.assignment.drone_ids or [d.id for d in self._swarm.drones]
-            self._swarm.command_takeoff(drone_ids)
-            self.add_log("info", f"TAKEOFF: drones {drone_ids}", "executor")
+            alt = cmd.altitude_agl_m
+            self._swarm.command_takeoff(drone_ids, altitude_m=alt)
+            alt_str = f" to {alt:.0f}m" if alt else ""
+            self.add_log("info", f"TAKEOFF: drones {drone_ids}{alt_str}", "executor")
             return {"type": "takeoff", "drones": drone_ids}
 
         if mt == MissionType.LOITER:
@@ -187,6 +189,7 @@ class SwarmBridge:
             alt = cmd.altitude_agl_m
             if alt:
                 for did in drone_ids:
+                    self._swarm._hold_alt[did] = -alt
                     drone = next((d for d in self._swarm.drones if d.id == did), None)
                     if drone and drone.pos.valid:
                         self._swarm.assign_gps_waypoints(did, [(drone.pos.lat, drone.pos.lon, alt)])
@@ -201,6 +204,7 @@ class SwarmBridge:
             drone_ids = cmd.assignment.drone_ids or [d.id for d in self._swarm.drones]
             alt = cmd.altitude_agl_m or 20.0
             for did in drone_ids:
+                self._swarm._hold_alt[did] = -alt
                 drone = next((d for d in self._swarm.drones if d.id == did), None)
                 if not drone or not drone.pos.valid:
                     continue
@@ -225,14 +229,22 @@ class SwarmBridge:
 
         if mt == MissionType.SET_HEADING:
             drone_ids = cmd.assignment.drone_ids or [1]
-            for did in drone_ids:
-                drone = next((d for d in self._swarm.drones if d.id == did), None)
-                if not drone or not drone.pos.valid:
-                    continue
-                heading = self._resolve_heading(cmd, drone)
-                self._swarm.command_yaw(did, heading)
-                compass = self._compass_label(heading)
-                self.add_log("info", f"SET_HEADING: D{did} → {heading:.0f}° ({compass})", "executor")
+            if cmd.rotation_deg is not None and abs(cmd.rotation_deg) > 0:
+                rate = 15.0
+                if cmd.speed_ms is not None and cmd.speed_ms > 0:
+                    rate = cmd.speed_ms * 10.0
+                for did in drone_ids:
+                    self._swarm.command_yaw_rotate(did, cmd.rotation_deg, rate_dps=rate)
+                self.add_log("info", f"SET_HEADING: D{drone_ids} rotating {cmd.rotation_deg:.0f}° at {rate:.0f}°/s", "executor")
+            else:
+                for did in drone_ids:
+                    drone = next((d for d in self._swarm.drones if d.id == did), None)
+                    if not drone or not drone.pos.valid:
+                        continue
+                    heading = self._resolve_heading(cmd, drone)
+                    self._swarm.command_yaw(did, heading)
+                    compass = self._compass_label(heading)
+                    self.add_log("info", f"SET_HEADING: D{did} → {heading:.0f}° ({compass})", "executor")
             return {"type": "set_heading", "drones": drone_ids}
 
         if mt == MissionType.PRECISION_LAND:

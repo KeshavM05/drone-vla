@@ -75,9 +75,12 @@ For altitude changes ("climb to 40m"): set altitude_agl_m only.
 "report what you see" — triggers camera frame analysis via Claude Vision. \
 Assign to the drone whose camera should be used (default: drone 1).
   set_heading: "yaw to 180", "rotate 90 degrees", "face north", "face home", \
-"point to drone 2" — rotates the drone to a specific heading. \
+"point to drone 2", "do a 360", "spin in place", "slowly rotate", "yaw 360 degrees" \
+— rotates the drone to a specific heading or performs a rotation. \
 For ABSOLUTE heading ("yaw to 180", "face north"): set heading_deg (0=N, 90=E, 180=S, 270=W). \
-For RELATIVE rotation ("rotate 90 degrees"): set rotation_deg (positive=clockwise). \
+For RELATIVE rotation ("rotate 90 degrees", "do a 360", "spin slowly", "yaw 360"): \
+set rotation_deg (positive=clockwise, e.g. 360 for a full spin). If the user says "slowly", \
+set speed_ms=0.5 (slow rotation). Default rotation speed is moderate. \
 For FACE TARGET ("face home", "point to drone 2", "look at the warehouse"): set face_target \
 to "home", "drone_1", "drone_2", etc. The system computes the bearing — do NOT compute it yourself.
   precision_land: "land on the blue marker", "precision land on the helipad", \
