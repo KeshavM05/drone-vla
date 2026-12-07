@@ -127,6 +127,10 @@ class SwarmBridge:
                     info += f" → ({cmd.target_point.lat:.6f}, {cmd.target_point.lon:.6f})"
                 if cmd.heading_deg is not None:
                     info += f" hdg={cmd.heading_deg:.0f}°"
+                if cmd.relative_direction:
+                    info += f" rel={cmd.relative_direction}"
+                if cmd.relative_distance_m:
+                    info += f" {cmd.relative_distance_m:.0f}m"
                 if cmd.follow_drone_id:
                     info += f" follow=D{cmd.follow_drone_id}"
                 self.add_log("info", info, "nlp")
@@ -200,6 +204,14 @@ class SwarmBridge:
                 drone = next((d for d in self._swarm.drones if d.id == did), None)
                 if not drone or not drone.pos.valid:
                     continue
+                hdg_deg = math.degrees(drone.pos.heading_rad) % 360
+                self.add_log(
+                    "info",
+                    f"GOTO resolve: D{did} at ({drone.pos.lat:.6f}, {drone.pos.lon:.6f}) "
+                    f"hdg={hdg_deg:.1f}° rel_dir={cmd.relative_direction} "
+                    f"rel_dist={cmd.relative_distance_m} tp={cmd.target_point}",
+                    "executor",
+                )
                 lat, lon = self._resolve_goto_target(cmd, drone)
                 self._swarm.assign_gps_waypoints(did, [(lat, lon, alt)])
                 self.add_log("info", f"GOTO: D{did} → ({lat:.6f}, {lon:.6f}) at {alt:.0f}m", "executor")
