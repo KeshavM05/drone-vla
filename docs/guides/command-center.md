@@ -172,6 +172,23 @@ The world name in the SDF (`<world name="sar_village">`) must match the `PX4_GZ_
 | "patrol the village perimeter" | Perimeter patrol divided among available drones |
 | "form a triangle" | Formation flight with computed positions |
 
+### Scout-and-Land Pipeline (Day 10)
+
+The Command Center integrates the full scout-and-land pipeline. When an `area_search` command is issued (e.g. "search the area for survivors"), the system:
+
+1. **Activates ScoutCoordinator** — creates a fresh scout instance (clears prior sightings)
+2. **Assigns sweep waypoints** to drone 1 (scout, 45° camera) via the path planner
+3. **Drone 2 stays on standby** — the lander waits for a marker detection
+4. **Auto-dispatch on detection** — when the scout's color detector spots an orange/blue helipad, it estimates the marker's GPS and dispatches the lander
+5. **Precision landing** — the lander approaches at 25m, descends to 8m, then visual servo guides it onto the marker
+
+All scout events (sightings, lander dispatches) are logged to the WebSocket feed in real time with source `scout`. The scout pipeline is disabled by default and only activates on `area_search` commands.
+
+| Command | What Happens |
+|---------|-------------|
+| "search the area for survivors" | D1 sweeps grid, D2 auto-lands on detected markers |
+| "scan the area" | Same scout-and-land pipeline |
+
 ### New Commands (Day 7)
 
 | Command | What Happens |

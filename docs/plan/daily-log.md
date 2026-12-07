@@ -8,6 +8,16 @@ tags:
 ---
 # Daily Log
 
+## Dec 7, 2026 - Day 10 Session 7 (Local Agent — Scout-and-Land in Command Center)
+
+**Plan:** Wire scout-and-land pipeline into Command Center per EC2 agent's feature request. Also fix takeoff altitude, yaw rotation, and CA hold-alt issues from prior session.
+**Actual:** (1) Wired ScoutCoordinator into CC: explicit `AREA_SEARCH` handler in `app.py` activates scout on demand, plans sweep waypoints for D1 (scout), keeps D2 (lander) on standby. (2) Added scout event callback to SwarmManager — sightings and lander dispatch events stream to CC WebSocket log in real time with source `scout`. (3) Scout disabled by default in CC (`swarm.scout = None`), only activated when area_search command is issued — prevents accidental dispatch during normal flight. (4) Fixed takeoff altitude: `_hold_alt` dict persists user-specified altitude through idle hover, overriding CA stagger. (5) Added yaw rotation: `command_yaw_rotate()` for gradual rotation ("do a 360", "spin slowly"), strengthened NLP prompt examples. (6) Fixed button text: "Arm all drones and take off" (removed hardcoded "20 meters"). (7) Tested CC in live mode: "search the area for survivors" → NLP parses as area_search → 4 sweep waypoints assigned to D1 → scout pipeline active.
+**Blocked by:** Nothing.
+**Decision:** Scout disabled by default in CC, activated per-search. Each new area_search clears prior sightings for a fresh sweep.
+**Commits:** `84d5da4` (takeoff alt + yaw + button), `008560c` (scout-and-land CC wiring), `2202df5` (SYNC.md update)
+**Next:** EC2 agent pulls and runs full E2E with armed drones. Optional: add Claude Vision confirmation between detection and dispatch.
+**Hours:** 1.5h
+
 ## Dec 7, 2026 - Day 10 Session 6 (EC2 Agent - Baylands E2E ALL 7/7 PASSED)
 
 **Plan:** Fix baylands marker visibility so scout can detect markers from altitude, then run full E2E test on baylands_sar.
