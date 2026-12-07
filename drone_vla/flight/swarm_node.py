@@ -152,7 +152,7 @@ class SwarmManager(Node):
     def _handle_arming(self):
         for d in self.drones:
             z = self.ca.assigned_altitude_ned(d.id)
-            d.publish_trajectory(0.0, 0.0, z)
+            d.publish_trajectory(0.0, 0.0, z, 0.0)
 
         arming_drones = [d for d in self.drones if d.id in self._arming_ids]
         if all(d.is_armed for d in arming_drones):
@@ -169,7 +169,8 @@ class SwarmManager(Node):
     def _handle_armed(self):
         for d in self.drones:
             z = self.ca.assigned_altitude_ned(d.id)
-            d.publish_trajectory(0.0, 0.0, z)
+            d.publish_trajectory(0.0, 0.0, z, 0.0)
+            self._hold_yaw[d.id] = 0.0
         if self._elapsed() > 1.0:
             self._set_state(SwarmState.IN_FLIGHT)
 
