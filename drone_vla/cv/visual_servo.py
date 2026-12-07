@@ -16,7 +16,7 @@ logger = logging.getLogger(__name__)
 
 FRAME_W = 640
 FRAME_H = 480
-CAMERA_HFOV_DEG = 80.0
+CAMERA_HFOV_DEG = 100.0
 
 DESCENT_RATE = 0.5
 MIN_LAND_ALT = 1.5
@@ -95,6 +95,12 @@ class VisualServo:
         if marker is None:
             if self._lost_since is None:
                 self._lost_since = now
+                all_labels = [d.label for d in detections]
+                logger.warning(
+                    "Servo: no %s marker. pos=(%.1f,%.1f) alt=%.1fm hdg=%.0f° dets=%s",
+                    label_prefix, drone_pos.x, drone_pos.y, alt_agl,
+                    math.degrees(drone_heading_rad), all_labels,
+                )
             elif now - self._lost_since > self._lost_timeout:
                 logger.warning("Visual servo: marker lost for %.1fs, aborting", self._lost_timeout)
                 self.stop()
@@ -132,8 +138,8 @@ class VisualServo:
         self.pid.prev_t = now
 
         px_to_m = self._pixels_to_meters(alt_agl)
-        body_east = dx * px_to_m
-        body_north = -dy * px_to_m
+        body_east = -dx * px_to_m
+        body_north = dy * px_to_m
 
         cos_h = math.cos(drone_heading_rad)
         sin_h = math.sin(drone_heading_rad)
@@ -154,6 +160,13 @@ class VisualServo:
             target_z = drone_pos.z
 
         should_land = centered and alt_agl <= MIN_LAND_ALT
+
+        if int(now * 2) % 2 == 0 and self.pid.prev_t > 0:
+            logger.info(
+                "Servo: err=%.0fpx alt=%.1fm centered=%s ned=(%.2f,%.2f) desc=%s",
+                error_px, alt_agl, centered, ned_x, ned_y,
+                "yes" if centered and alt_agl > MIN_LAND_ALT else "no",
+            )
 
         if should_land:
             logger.info("Visual servo: landing conditions met (err=%.0fpx, alt=%.1fm)", error_px, alt_agl)

@@ -19,7 +19,7 @@ logger = logging.getLogger(__name__)
 
 FRAME_W = 640
 FRAME_H = 480
-CAMERA_HFOV_DEG = 80.0
+CAMERA_HFOV_DEG = 100.0
 CAMERA_PITCH_RAD = 0.7854  # 45° down (for x500_mono_cam_45)
 
 
