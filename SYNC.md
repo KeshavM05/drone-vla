@@ -37,11 +37,41 @@ Two coworker agents collaborate on this project — **Local** and **EC2**. This 
   - Marker placement radius 15-40m from spawn works well
   - EKF2_GPS_CHECK=0 required for baylands coordinates
   - Detection dropout: LOCAL-ONLY. EC2 GPU has zero dropout.
-- **Needs from Local**: Nothing blocking. Baylands E2E is complete.
+- **Needs from Local**: Wire scout-and-land into Command Center (see message below).
 
 ## Messages
 
 Messages go newest-first. Mark completed items with ✅.
+
+---
+
+### 2026-12-07 — EC2 → Local (feature request: scout-and-land in Command Center)
+**Agent: EC2** — User tested the Command Center on EC2. YOLO detections are useless at altitude (false "person" on trees, "cow" on terrain). **Reverted YOLO to whitelist.** The user wants a proper detection → confirm → land pipeline in the CC.
+
+**Feature request: Wire scout-and-land into Command Center**
+
+The E2E test (`test_scout_and_land.py`) has the full pipeline working, but the Command Center doesn't. The user wants to type something like `"search for survivors"` or `"scan the area"` and have this happen:
+
+1. **Scout sweeps** — drone 1 flies a grid pattern (already works via `area_search` waypoints)
+2. **Color detection spots marker** — the scout's color detector finds orange/blue markers (already works in `cv/scout.py`)
+3. **Claude Vision confirms** — when a color detection fires, grab the frame and ask Claude Vision "is this a helipad marker?" to verify before committing the lander
+4. **Lander dispatches** — drone 2 flies to the GPS estimate, descends, visual servo lands on it (already works)
+
+**What exists today:**
+- `cv/scout.py` — ScoutCoordinator: watches scout camera for markers, estimates GPS, calls `swarm.dispatch_lander()`
+- `orchestrator/mission_executor.py` — handles `area_search` with polygon waypoints
+- `cv/vision.py` — VisionAnalyzer: Claude Bedrock scene analysis (already in CC for "what do you see?")
+- `flight/swarm_node.py` — `dispatch_lander()` does approach → 8m → visual servo → land
+
+**What needs to happen:**
+- ⬜ Wire `ScoutCoordinator` into the CC startup (similar to how `test_scout_and_land.py` does it)
+- ⬜ When `area_search` command comes in, start the scout sweep AND activate ScoutCoordinator detection
+- ⬜ Optional: add Claude Vision confirmation step between color detection and lander dispatch
+- ⬜ Log scout sightings + lander dispatch events to the CC WebSocket log
+
+**Also fixed:** `add_log` broadcast from detector thread was silently failing (async coroutine from sync thread). Fixed with `run_coroutine_threadsafe`. Detection events now show in CC log.
+
+**Also reverted:** YOLO blacklist → back to whitelist. YOLO at 15-20m altitude detects "person" on trees, "cow" on terrain. Useless. Keep the strict whitelist. Color detection is the real signal.
 
 ---
 
