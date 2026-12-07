@@ -534,6 +534,36 @@ New schema fields: `relative_direction`, `relative_distance_m`, `face_target`, `
 
 ---
 
+### Stale PX4 Model Directories Override Symlinks (Day 10)
+
+**Symptom:** Camera frames arrive at 1280x960 instead of 640x480. YOLO detections fail or produce wrong bounding boxes. `mono_cam_lowres` sensor not being used despite being in `models/` directory.
+
+**Root cause:** `setup_px4_models.sh` previously skipped existing directories with `continue`. If PX4 models were copied (not symlinked) during an earlier setup, the script left the stale directories with `model://mono_cam` (1280x960@30fps) instead of replacing them with symlinks to `model://mono_cam_lowres` (640x480@5fps).
+
+**Fix (commit `95cbbf3`):** Changed `setup_px4_models.sh` to `rm -rf` existing directories before creating symlinks. Same for world files — `rm` existing files before symlinking. Always re-run `bash ~/drone-vla/scripts/setup_px4_models.sh` after pulling model changes.
+
+---
+
+### Stale Gazebo Transport Topics Cause Wrong World Load (Day 10)
+
+**Symptom:** PX4 loads the wrong Gazebo world (e.g., baylands_sar instead of sar_village) even though `PX4_GZ_WORLD` is set correctly. Happens after killing and restarting the swarm.
+
+**Root cause:** PX4's `px4-rc.simulator` runs `gz topic -l` to detect an already-running Gazebo instance. After killing Gazebo, the transport layer keeps topics discoverable for ~2 seconds. If PX4 starts within that window, it detects the stale topics from the previous world and overrides `PX4_GZ_WORLD`.
+
+**Fix (commit `95cbbf3`):** Increased post-kill delay in `start_px4_swarm.sh` from `sleep 1` to `sleep 3` after the SIGKILL pass. This gives Gazebo transport enough time to fully clean up before PX4 starts.
+
+---
+
+### Baylands Terrain NED Altitude Causes Underground Flight (Day 10)
+
+**Symptom:** Drones at "15m altitude" appear to be underground or at ground level when flying over baylands terrain away from spawn point. Scout descends from 15m to effectively 1m above terrain.
+
+**Root cause:** PX4 NED (North-East-Down) altitude is relative to the spawn point's GPS altitude (~38m ASL for baylands). The baylands terrain has varying elevation. A drone at NED -15m (15m above spawn) is at 23m ASL — but terrain at some points may be 30m+ ASL, putting the drone underground. PX4 SITL has no AGL (above ground level) altitude mode.
+
+**Workaround:** Use `sar_village` world (flat terrain) for all standard testing. Baylands is only for wind testing. Would need terrain-following altitude (AGL) support to fix properly.
+
+---
+
 ## Quick Reference: Diagnostic Order
 
 When something's broken, check in this order:

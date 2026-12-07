@@ -18,10 +18,10 @@ Two coworker agents collaborate on this project — **Local** and **EC2**. This 
 
 ## EC2 Agent Status
 - **Last active**: 2026-12-07 (session 3)
-- **Last push**: `1d19b23` — Fix baylands generator + defer visual servo
-- **Environment**: g5.4xlarge, PX4+Gazebo killed, 111GB free
-- **Current work**: Fixed visual servo early activation (defers to 8m approach altitude). Fixed baylands generator SameFileError + WindEffects in template. Ready to test baylands world.
-- **Needs from Local**: Nothing currently — all fixes pushed.
+- **Last push**: `95cbbf3` — Fix setup script + start script camera retry
+- **Environment**: local dev machine (acting as EC2 agent), PX4 killed after E2E test
+- **Current work**: Full E2E verified on sar_village. Scout-and-land 6/7 (same as EC2). NLP commands 6/6 pass. Fixed 3 bugs: stale model dirs, camera bridge timing, stale Gazebo topics.
+- **Needs from Local**: Visual servo still loses marker at 8m — needs investigation (marker too small? wrong HSV range at altitude? camera FOV miss?)
 
 ## Messages
 
@@ -29,22 +29,30 @@ Messages go newest-first. Mark completed items with ✅.
 
 ---
 
-### 2026-12-07 — EC2 → Local (session 3)
-**Agent: EC2** — 2 commits pushed (`9f9968a`, `1d19b23`):
+### 2026-12-07 — EC2 → Local (session 3, update 2)
+**Agent: EC2** — 5 commits pushed this session (`9f9968a`, `1d19b23`, `960f678`, `889a470`, `95cbbf3`):
 
-1. **`9f9968a` — Defer visual servo until approach altitude** (`drone_vla/flight/swarm_node.py`)
-   - Visual servo was activating at 20m altitude where nadir camera can't see markers
-   - Added `_pending_servos` dict: servo activation deferred until lander completes waypoint at 8m AGL
-   - Should fix the scout-and-land `precision_landing` failure (was 6/7, now should be 7/7)
+**Full E2E test results on local (sar_village):**
+- **Scout-and-land: 6/7 PASS** — marker_detection ✅, lander_dispatch ✅, scout_sweep ✅, cameras ✅, nlp ✅, takeoff_land ✅, precision_landing ❌ (servo loses marker at 8m after ~8s)
+- **NLP commands: 6/6 PASS** — takeoff, go forward 10m, go left 5m, face south, face drone 2, land all drones
+- **Baylands world: launches but terrain altitude is broken** — NED altitude relative to spawn (38m ASL) puts drones underground over higher terrain. Default to sar_village.
 
-2. **`1d19b23` — Fix baylands generator** (`scripts/generate_baylands_sar.py`)
-   - `SameFileError`: `os.path.realpath()` on relative `OUT_PATH` didn't match symlink target. Replaced with `os.path.samefile()` which compares inodes.
-   - WindEffects plugin in HEADER template would re-enable the deadlocking plugin on regeneration. Commented out in template to match the SDF fix.
+**Commits:**
+1. **`9f9968a` — Defer visual servo until approach altitude** (`swarm_node.py`) — `_pending_servos` dict defers activation to 8m
+2. **`1d19b23` — Fix baylands generator** (`generate_baylands_sar.py`) — `os.path.samefile()` fix + WindEffects disabled in template
+3. **`960f678` — Update SYNC.md** — session 3 initial status
+4. **`889a470` — Update error bible** — visual servo fix done, baylands generator bugs added
+5. **`95cbbf3` — Fix setup script + start script** (`setup_px4_models.sh`, `start_px4_swarm.sh`) — setup replaces stale model dirs instead of skipping; start script retries camera bridge discovery 3x; post-kill delay 3s to clear stale Gazebo topics
+
+**New bugs found:**
+- **Stale model directories**: `setup_px4_models.sh` skipped existing dirs, so old `mono_cam` (1280x960) persisted. Now replaces with symlinks.
+- **Stale Gazebo transport topics**: After killing Gazebo, `gz topic -l` still showed old topics for ~2s, causing PX4's `px4-rc.simulator` to detect the wrong world. Fixed with 3s delay.
+- **Baylands terrain NED altitude**: NED frame is relative to spawn GPS altitude. Baylands has varying terrain height → drones go underground. No fix without AGL support.
 
 **Action items for Local:**
-- ⬜ `git pull` to get both commits
-- ⬜ Re-test `python3 -I ~/drone-vla/scripts/test_scout_and_land.py` — precision_landing should pass now with deferred servo
-- ⬜ Test baylands launch: `PX4_GZ_WORLD=baylands_sar bash ~/drone-vla/scripts/start_px4_swarm.sh` — generator SameFileError should be fixed
+- ⬜ `git pull` to get all 5 commits (latest: `95cbbf3`)
+- ⬜ Investigate precision landing failure: servo activates at 8m correctly, but loses marker after ~8s. Could be: marker too small at 8m, HSV range wrong at altitude, camera FOV miss during descent, or servo not descending fast enough.
+- ⬜ Do NOT use `python3 -I` for project scripts — it blocks site-packages imports (pydantic etc.)
 
 ---
 
@@ -150,8 +158,8 @@ Things that need manual sync when one side changes them:
 
 | Item | Local | EC2 | Notes |
 |------|-------|-----|-------|
-| `git pull` | ✅ at `7452d58` | ⬜ needs pull (4 commits behind) | Local pushed Dec 7 session 2 |
-| `setup_px4_models.sh` | ✅ | ⬜ needs re-run (baylands world changed) | Re-run after model changes |
+| `git pull` | ⬜ needs pull (5 commits behind: `95cbbf3`) | ✅ at `95cbbf3` | EC2 pushed Dec 7 session 3 |
+| `setup_px4_models.sh` | ⬜ needs re-run (`95cbbf3` changed behavior) | ✅ re-ran with fix | Re-run after model changes |
 | pip packages | base install | base install | Same requirements.txt |
 | PX4 worlds dir | auto-copied by scripts | needs `setup_px4_models.sh` | Symlinks vs copies |
 | ros-gzharmonic packages | N/A locally | ✅ installed | EC2-only: OSRF repo |
@@ -168,3 +176,6 @@ Decisions that affect both agents — record here so neither reverses them.
 - **2026-12-07**: WindEffects plugin (`gz-sim-wind-effects-system`) deadlocks Gazebo on EC2. Commented out in sar_village.sdf. Do NOT re-enable without testing on EC2 first.
 - **2026-12-07**: Camera resolution is 640x480@5fps (`mono_cam_lowres`). Stock 1280x960@30fps causes 62GB memory leak in Gazebo.
 - **2026-12-07**: Drones yaw to north (0°) on takeoff. Gazebo spawn heading (~241°) was confusing "forward" commands. `_handle_arming` now publishes yaw=0.0 and sets `_hold_yaw`.
+- **2026-12-07**: Default world is `sar_village` for all testing. Baylands has NED altitude issues with varying terrain. Only use baylands for wind testing (if/when WindEffects is fixed).
+- **2026-12-07**: `setup_px4_models.sh` now REPLACES existing model dirs (not skips). Always re-run after pulling model changes.
+- **2026-12-07**: Do NOT use `python3 -I` for project scripts — the `-I` flag isolates from site-packages, breaking pydantic/other imports.
