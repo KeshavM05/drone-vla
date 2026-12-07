@@ -8,6 +8,29 @@ tags:
 ---
 # Daily Log
 
+## Dec 7, 2026 - Day 9 (NLP Architecture Fix + Multi-Agent + 3 New Features)
+
+**Plan:** Implement scout-and-land E2E test, wind effects for landing, drone following with vision tracking. Fix broken NLP commands. Set up multi-agent coordination.
+**Actual:** Massive session. (1) Implemented 3 new features: scout-and-land E2E test script (`scripts/test_scout_and_land.py`), wind effects via Gazebo WindEffects plugin (`scripts/generate_baylands_sar.py` + `worlds/sar_village.sdf`), FOLLOW mission type with vision-based tracking (`drone_vla/cv/visual_follow.py` + swarm integration). (2) Fixed all broken NLP commands — discovered that **LLMs cannot compute trigonometric math** (the single most important lesson in this project). "Go forward 10m" was going way too far because Claude hallucinated cos/sin results. Redesigned architecture: LLM extracts intent only (`relative_direction="forward"`, `relative_distance_m=10`), Python code computes GPS via `_resolve_goto_target()` and `_resolve_heading()` in `web/app.py`. Added new schema fields: `relative_direction`, `relative_distance_m`, `face_target`, `rotation_deg`. (3) Set up multi-agent coordination via `SYNC.md` — Local and EC2 agents communicate through git-synced markdown. Protocol: pull before reading, push after writing, leave messages with action items. (4) Fixed Copy Logs button on EC2 — `navigator.clipboard.writeText` requires HTTPS, added textarea fallback. (5) Updated all 16 docs via OpenKnowledge. (6) Wrote comprehensive Error Bible (`docs/guides/error-bible`) covering 25+ issues across 7 categories.
+**Blocked by:** NLP trig math failure cost significant debugging time before identifying it as a fundamental LLM limitation. YOLO not working on EC2 (designated as EC2 agent issue).
+**Decision:** Never ask an LLM to compute coordinates, bearings, or trig math — extract intent in the LLM, compute in code. Multi-agent coordination via shared SYNC.md in repo root rather than direct messaging (Claude Code sessions can't message across machines). Fixed camera angle at 45 degrees forward-down for both sim models.
+**Next:** Live test all 3 new features with PX4 SITL running. EC2 agent needs to `git pull` and retest. Fix YOLO on EC2.
+**Hours:** 5h+
+
+### Key commits this session
+- `a29aa2e` — 16 doc updates
+- `9ad1242` — Scout-and-land E2E test
+- `7c0222f` — Wind effects (Gazebo WindEffects plugin)
+- `3dbb3a6` — FOLLOW mission type (GPS-based)
+- `6c0075d` — Vision-based following (VisualFollower + GPS fallback)
+- `8d6a22b` — Copy Logs button fix (clipboard fallback for HTTP)
+- `a136b04` — AGENT_SYNC.md + CLAUDE.md multi-agent protocol
+- `0acf839` — Rename AGENT_SYNC.md to SYNC.md
+- `7585854` — First NLP fix attempt (trig in prompt, wrong approach)
+- `7221c6e` — Move GPS/heading math from LLM to code (correct fix)
+
+---
+
 ## Dec 5, 2026 - Day 8 (EC2 Full Stack Bring-Up)
 
 **Plan:** Get EC2 instance fully operational with PX4 swarm + Command Center (cameras, drones, NL commands) matching local setup

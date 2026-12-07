@@ -22,18 +22,19 @@ AegisSwarm: Natural language drone swarm command and control. PX4 SITL + Gazebo 
 - [PX4 SITL Setup](./guides/px4-sitl-setup.md) — Multi-drone SITL with mixed camera models and ROS2
 - [Command Center](./guides/command-center.md) — Web dashboard: fleet status, map, cameras, NLP commands
 - [Disk Management](./guides/disk-management.md) — PX4 log cleanup and disk space rules
+- [Error Bible](./guides/error-bible.md) — Every non-obvious bug hit during development: symptoms, root causes, fixes
 - [EC2 Remote Sim](/guides/ec2-remote-sim) — GPU instance setup, launch script, DCV remote desktop
 - [Environment Sync](/guides/env-sync) — Keeping local and EC2 environments in parity
 
 ## API Reference
 
-- [Mission Schemas](./api/mission-schemas.md) — Pydantic models: 13 mission types, MissionCommand, ParsedIntent
+- [Mission Schemas](./api/mission-schemas.md) — Pydantic models: 14 mission types, MissionCommand, ParsedIntent
 - [Fleet Manager](./api/fleet-manager.md) — Drone allocation, telemetry tracking, failover
 
 ## Plan
 
 - [Current Status](./plan/current-status.md) — Living snapshot of what works today
-- [Daily Log](./plan/daily-log.md) — Accountability journal (Day 1–8)
+- [Daily Log](./plan/daily-log.md) — Accountability journal (Day 1–9)
 - [Feature Backlog](./plan/feature-backlog.md) — All features: built, in-progress, and planned
 - [Master Plan](./plan/master-plan.md) — 8-week plan with phase progress tracking
 
