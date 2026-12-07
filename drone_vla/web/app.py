@@ -45,6 +45,7 @@ class SwarmBridge:
         self._logs: list[dict] = []
         self._max_logs = 500
         self._ws_clients: set[WebSocket] = set()
+        self._loop: asyncio.AbstractEventLoop | None = None
 
     def set_swarm_manager(self, swarm):
         self._swarm = swarm
@@ -79,7 +80,11 @@ class SwarmBridge:
         self._logs.append(entry)
         if len(self._logs) > self._max_logs:
             self._logs = self._logs[-self._max_logs:]
-        asyncio.ensure_future(self._broadcast({"type": "log", "data": entry}))
+        coro = self._broadcast({"type": "log", "data": entry})
+        if self._loop and self._loop.is_running():
+            asyncio.run_coroutine_threadsafe(coro, self._loop)
+        else:
+            asyncio.ensure_future(coro)
 
     def get_telemetry(self) -> list[dict]:
         if self._swarm:
@@ -478,6 +483,7 @@ bridge = SwarmBridge()
 
 @app.on_event("startup")
 async def startup():
+    bridge._loop = asyncio.get_running_loop()
     asyncio.create_task(bridge.telemetry_loop())
     try:
         parser = IntentParser(LLMConfig())

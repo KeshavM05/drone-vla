@@ -25,7 +25,7 @@ MIN_MARKER_AREA = 150
 MORPH_KERNEL = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5))
 MORPH_CLOSE_KERNEL = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (7, 7))
 
-YOLO_RELEVANT_CLASSES = {"person", "car", "truck", "boat", "backpack", "suitcase"}
+YOLO_SHADOW_CLASSES = {"airplane", "sports ball", "kite", "frisbee"}
 
 BOX_COLORS = {
     "yolo": (0, 255, 0),
@@ -153,7 +153,7 @@ class DetectionManager:
             for box in r.boxes:
                 cls_id = int(box.cls[0])
                 label = self._model.names[cls_id]
-                if label not in YOLO_RELEVANT_CLASSES:
+                if label in YOLO_SHADOW_CLASSES:
                     continue
                 conf = float(box.conf[0])
                 x1, y1, x2, y2 = (int(v) for v in box.xyxy[0])
