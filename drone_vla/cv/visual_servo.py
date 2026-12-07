@@ -62,7 +62,7 @@ class VisualServo:
         self.pid = PIDState()
         self.active = False
         self._lost_since: float | None = None
-        self._lost_timeout = 3.0
+        self._lost_timeout = 8.0
 
     def start(self):
         self.active = True

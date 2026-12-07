@@ -93,6 +93,11 @@ class ScoutCoordinator:
             color = det.label.split("_")[0]
             if color not in ("orange", "blue"):
                 continue
+            if det.confidence < 0.3:
+                continue
+            _, cy = det.center_px
+            if cy < FRAME_H * 0.33:
+                continue
 
             gps = self.estimate_marker_gps(
                 det, drone_lat, drone_lon, drone_alt_agl, drone_heading_rad

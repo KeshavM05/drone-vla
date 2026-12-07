@@ -67,7 +67,7 @@
     <!-- ============ SAR MARKERS (70cm diameter, randomly placed) ============ -->
     <model name="helipad_orange_1">
       <static>true</static>
-      <pose>29.9 -51.3 0.25 0 0 0</pose>
+      <pose>32.5 1.4 0.25 0 0 0</pose>
       <link name="link">
         <visual name="pad">
           <geometry><cylinder><radius>0.5</radius><length>0.5</length></cylinder></geometry>
@@ -95,7 +95,7 @@
     </model>
     <model name="helipad_orange_2">
       <static>true</static>
-      <pose>50.8 -10.6 0.25 0 0 0</pose>
+      <pose>23.1 51.4 0.25 0 0 0</pose>
       <link name="link">
         <visual name="pad">
           <geometry><cylinder><radius>0.5</radius><length>0.5</length></cylinder></geometry>
@@ -123,7 +123,7 @@
     </model>
     <model name="helipad_blue_1">
       <static>true</static>
-      <pose>-37.5 -15.6 0.25 0 0 0</pose>
+      <pose>-52.4 -30.6 0.25 0 0 0</pose>
       <link name="link">
         <visual name="pad">
           <geometry><cylinder><radius>0.5</radius><length>0.5</length></cylinder></geometry>
@@ -151,7 +151,7 @@
     </model>
     <model name="helipad_blue_2">
       <static>true</static>
-      <pose>0.3 41.4 0.25 0 0 0</pose>
+      <pose>39.8 -18.9 0.25 0 0 0</pose>
       <link name="link">
         <visual name="pad">
           <geometry><cylinder><radius>0.5</radius><length>0.5</length></cylinder></geometry>

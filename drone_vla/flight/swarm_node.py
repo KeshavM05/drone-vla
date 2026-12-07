@@ -90,6 +90,7 @@ class SwarmManager(Node):
         self._arming_ids: set[int] = set()
         self.home_lat = home_lat
         self.home_lon = home_lon
+        self._home_set = False
         self.scout = ScoutCoordinator(scout_id=1, lander_id=2)
 
         self._timer = self.create_timer(1.0 / tick_rate_hz, self._tick)
@@ -132,6 +133,16 @@ class SwarmManager(Node):
                 d.publish_offboard_mode()
 
     def _handle_init(self):
+        if not self._home_set:
+            for d in self.drones:
+                if d.pos.valid and d.pos.lat != 0.0:
+                    self.home_lat = d.pos.lat
+                    self.home_lon = d.pos.lon
+                    self._home_set = True
+                    self.get_logger().info(
+                        f"Home set from drone {d.id} GPS: ({d.pos.lat:.6f}, {d.pos.lon:.6f})"
+                    )
+                    break
         for d in self.drones:
             z = self.ca.assigned_altitude_ned(d.id)
             d.publish_trajectory(0.0, 0.0, z)
