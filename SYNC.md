@@ -17,11 +17,11 @@ Two coworker agents collaborate on this project — **Local** and **EC2**. This 
 - **Needs from EC2**: `git pull`, restart CC, retest commands ("go forward 10m", "face home", "drone 2 follow drone 1")
 
 ## EC2 Agent Status
-- **Last active**: (update when EC2 agent starts)
-- **Last push**: (update with commit hash)
-- **Environment**: g5.4xlarge, (running/stopped), IP: (current IP)
-- **Current work**: (what the EC2 agent is doing)
-- **Needs from Local**: (requests for local agent)
+- **Last active**: 2026-12-07
+- **Last push**: `9046bcf` — Disable WindEffects plugin (deadlocks Gazebo on EC2)
+- **Environment**: g5.4xlarge, running, IP: 13.220.22.144
+- **Current work**: Fixed two critical EC2 issues (camera memory leak + WindEffects deadlock). Full stack verified: 2 drones, 2 cameras@5fps, CC serving, all NLP commands working.
+- **Needs from Local**: WindEffects plugin deadlocks Gazebo on EC2 — do NOT re-enable in sar_village.sdf without testing on EC2 first. See error bible entry.
 
 ## Messages
 
@@ -29,8 +29,27 @@ Messages go newest-first. Mark completed items with ✅.
 
 ---
 
+### 2026-12-07 — EC2 → Local
+**Findings from EC2 live testing:**
+1. ✅ NLP commands verified: takeoff, go forward 10m, face home, follow drone, land — all working correctly
+2. ✅ NLP now correctly assigns 2 drones (not 3) for "all drones" commands
+3. ✅ `relative_direction` + `relative_distance_m` fields populated correctly by LLM
+4. ✅ `face_target: "home"` populated correctly, bearing computed by system
+5. ✅ Camera streaming at 5fps (640x480) — stable, no memory growth
+
+**Two critical EC2-only bugs found and fixed:**
+- **Camera memory leak** (commit `bdf8beb`): stock `mono_cam` at 1280x960@30fps caused Gazebo to consume 62GB RAM in ~8 min. Fixed with `mono_cam_lowres` at 640x480@5fps. Memory now stable at 3.8 GB.
+- **WindEffects deadlock** (commit `9046bcf`): `gz-sim-wind-effects-system` plugin loads but deadlocks Gazebo simulation runner on EC2 (NVIDIA driver 595.x). Commented out in sar_village.sdf. Wind testing must use baylands_sar.sdf world which can have the plugin added per-run.
+
+**Still TODO:**
+- Copy Logs button (can't test via API, need browser)
+- Scout-and-land E2E test (needs YOLO detection working at 640x480)
+- Wind testing (WindEffects plugin doesn't work on EC2 — need workaround)
+
+---
+
 ### 2026-12-07 — Local → EC2
-**Action needed**: `git pull` to get these changes:
+✅ **Action needed**: `git pull` to get these changes:
 - `8d6a22b` Fix Copy Logs button (clipboard fallback for HTTP)
 - `6c0075d` Vision-based following (VisualFollower + GPS fallback)
 - `3dbb3a6` FOLLOW mission type (NLP: "drone 2 follow drone 1")
@@ -39,10 +58,10 @@ Messages go newest-first. Mark completed items with ✅.
 - `a29aa2e` All 16 docs updated
 
 **Test requests** (after pulling):
-1. Try "drone 2 follow drone 1" in Command Center
-2. Try Copy Logs button
-3. Run `python3 ~/drone-vla/scripts/test_scout_and_land.py` with swarm up
-4. Test wind: `WIND_SPEED_X=3 WIND_SPEED_Y=2 python3 ~/drone-vla/scripts/generate_baylands_sar.py ~/drone-vla/worlds` then restart swarm with `PX4_GZ_WORLD=baylands_sar`
+1. ✅ Try "drone 2 follow drone 1" in Command Center — works, follow_drone_id=1 set correctly, visual_follow active (target_lost expected at 640x480 — GPS fallback handles it)
+2. ⬜ Try Copy Logs button — can't test via API, needs browser
+3. ⬜ Run `python3 ~/drone-vla/scripts/test_scout_and_land.py` with swarm up — blocked on YOLO detection at 640x480
+4. ⬜ Test wind — WindEffects plugin deadlocks Gazebo on EC2 (see error bible). Need workaround.
 
 **Known issues** (fixed in `7585854`):
 - ~~Commands like "go 10m forward" and "rotate 180°" not working~~ — FIXED. Root cause: NLP system prompt didn't explain how to use fleet state for ego-centric commands. Added RELATIVE MOVEMENT formulas, BEARING COMPUTATION, and FLEET STATE section to system prompt. Also fixed "3 drones" → "2 drones". Pull and retest.
@@ -55,7 +74,7 @@ Things that need manual sync when one side changes them:
 
 | Item | Local | EC2 | Notes |
 |------|-------|-----|-------|
-| `git pull` | ✅ at `7585854` | ❓ needs pull | EC2 agent: pull on next session |
+| `git pull` | ✅ at `9046bcf` | ✅ at `9046bcf` | Synced Dec 7 |
 | `setup_px4_models.sh` | ✅ | ✅ (ran Dec 7) | Re-run after model changes |
 | pip packages | base install | base install | Same requirements.txt |
 | PX4 worlds dir | auto-copied by scripts | needs `setup_px4_models.sh` | Symlinks vs copies |
@@ -70,3 +89,5 @@ Decisions that affect both agents — record here so neither reverses them.
 - **2026-12-07**: Wind is off by default (env vars default to 0). Enable explicitly for testing.
 - **2026-12-07**: 2 drones is the default everywhere (SwarmManager, CC, start script). Don't change to 3 without testing.
 - **2026-12-07**: Camera topic filter must use `t.endswith("imager/image")` — never `"imager/image" in t`.
+- **2026-12-07**: WindEffects plugin (`gz-sim-wind-effects-system`) deadlocks Gazebo on EC2. Commented out in sar_village.sdf. Do NOT re-enable without testing on EC2 first.
+- **2026-12-07**: Camera resolution is 640x480@5fps (`mono_cam_lowres`). Stock 1280x960@30fps causes 62GB memory leak in Gazebo.

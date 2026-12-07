@@ -361,6 +361,52 @@ ssh ubuntu@<IP> 'cd ~/drone-vla && git pull'
 
 ---
 
+## Phase 8: World Loading
+
+### 8.1 WindEffects plugin deadlocks Gazebo simulation runner
+
+**When:** Launching Gazebo with a world SDF that includes `gz-sim-wind-effects-system` plugin on EC2
+
+**Symptom:** Gazebo starts, loads the world SDF, prints "Creating PostUpdate worker threads: 1" in the server log, then hangs forever. Only 6 basic topics appear (`/clock`, `/stats`, `/world/<name>/clock`, `/world/<name>/stats`, `/world/<name>/wind`, `/gazebo/resource_paths`). The `/world/<name>/state` topic never appears. PX4 loops on "Waiting for Gazebo world..." and eventually times out.
+
+**Root cause:** The `gz-sim-wind-effects-system` plugin loads successfully (Gazebo log confirms `Loaded system [gz::sim::systems::WindEffects]`) but then deadlocks inside the simulation runner's PostUpdate loop. This prevents the rendering system from initializing, so scene/state/pose topics never get created. Diagnosed by bisecting the SDF — removing elements one at a time until the hang disappeared. The wind plugin was the sole cause.
+
+**How we diagnosed it:**
+1. `default.sdf` world loaded fine (12 topics including `/state`)
+2. `sar_village.sdf` with everything: hung (6 topics)
+3. `sar_village.sdf` minus scene block AND wind plugin: worked (12 topics)
+4. `sar_village.sdf` minus scene block only (keep wind): hung (6 topics)
+5. `sar_village.sdf` minus wind plugin only (keep scene): worked (12 topics)
+6. Conclusion: WindEffects plugin is the sole cause
+
+**Environment:** EC2 g5.4xlarge, NVIDIA A10G, driver 595.112.13, Gazebo Harmonic v8.15.0. May be driver-specific.
+
+**Fix:** Comment out the plugin in the world SDF:
+```xml
+<!-- WindEffects deadlocks on EC2 -->
+<!--
+<plugin filename="gz-sim-wind-effects-system" name="gz::sim::systems::WindEffects">
+  <force_approximation_scaling_factor>1.0</force_approximation_scaling_factor>
+</plugin>
+-->
+```
+
+The `<wind><linear_velocity>` element can stay — it has no effect without the plugin.
+
+### 8.2 Camera memory leak — Gazebo consumes 62GB in 8 minutes
+
+**When:** Running 2 camera-equipped drones with stock `mono_cam` model (1280x960@30fps)
+
+**Symptom:** `free -h` shows memory climbing at ~6 GB/min. Within 8 minutes, 62GB RAM is consumed and the OOM killer strikes.
+
+**Root cause:** Each frame is 1280×960×3 = 3.7 MB. At 30fps × 2 cameras = ~220 MB/s of raw image data. Gazebo's internal transport buffers grow because consumers (the `ros_gz_image` bridge) can't keep up with frame production. The buffers are never bounded.
+
+**Fix:** Created `mono_cam_lowres` model (640×480@5fps, `visualize=false`). Both `x500_mono_cam_45` and `x500_mono_cam_down` now include this instead of stock `mono_cam`. Data rate dropped from 220 MB/s to ~9 MB/s (24× reduction). Memory stable at ~3.8 GB.
+
+**Files changed:** `models/mono_cam_lowres/`, `models/x500_mono_cam_45/model.sdf`, `models/x500_mono_cam_down/model.sdf`
+
+---
+
 ## Quick Diagnostic Checklist
 
 When something's broken on EC2, check in this order:
