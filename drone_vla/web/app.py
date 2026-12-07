@@ -204,17 +204,23 @@ class SwarmBridge:
                 drone = next((d for d in self._swarm.drones if d.id == did), None)
                 if not drone or not drone.pos.valid:
                     continue
-                hdg_deg = math.degrees(drone.pos.heading_rad) % 360
-                self.add_log(
-                    "info",
-                    f"GOTO resolve: D{did} at ({drone.pos.lat:.6f}, {drone.pos.lon:.6f}) "
-                    f"hdg={hdg_deg:.1f}° rel_dir={cmd.relative_direction} "
-                    f"rel_dist={cmd.relative_distance_m} tp={cmd.target_point}",
-                    "executor",
-                )
                 lat, lon = self._resolve_goto_target(cmd, drone)
+                dist = self._gps_distance(drone.pos.lat, drone.pos.lon, lat, lon)
+                bearing = self._gps_bearing(drone.pos.lat, drone.pos.lon, lat, lon)
+                compass = self._compass_label(bearing)
                 self._swarm.assign_gps_waypoints(did, [(lat, lon, alt)])
-                self.add_log("info", f"GOTO: D{did} → ({lat:.6f}, {lon:.6f}) at {alt:.0f}m", "executor")
+                if cmd.relative_direction and cmd.relative_distance_m:
+                    self.add_log(
+                        "info",
+                        f"GOTO: D{did} → {dist:.0f}m {cmd.relative_direction} ({compass}) at {alt:.0f}m",
+                        "executor",
+                    )
+                else:
+                    self.add_log(
+                        "info",
+                        f"GOTO: D{did} → {dist:.0f}m {compass} at {alt:.0f}m",
+                        "executor",
+                    )
             return {"type": "goto", "drones": drone_ids, "altitude_m": alt}
 
         if mt == MissionType.SET_HEADING:
@@ -225,7 +231,8 @@ class SwarmBridge:
                     continue
                 heading = self._resolve_heading(cmd, drone)
                 self._swarm.command_yaw(did, heading)
-                self.add_log("info", f"SET_HEADING: D{did} → {heading:.0f}°", "executor")
+                compass = self._compass_label(heading)
+                self.add_log("info", f"SET_HEADING: D{did} → {heading:.0f}° ({compass})", "executor")
             return {"type": "set_heading", "drones": drone_ids}
 
         if mt == MissionType.PRECISION_LAND:
@@ -296,6 +303,23 @@ class SwarmBridge:
         except Exception as e:
             self.add_log("error", f"Vision analysis failed: {e}", "cv")
             return {"type": "scene_analysis", "error": str(e)}
+
+    @staticmethod
+    def _gps_distance(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
+        from drone_vla.flight.geo import haversine
+        return haversine(lat1, lon1, lat2, lon2)
+
+    @staticmethod
+    def _gps_bearing(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
+        dn = (lat2 - lat1) * 111320
+        de = (lon2 - lon1) * 111320 * math.cos(math.radians(lat1))
+        return math.degrees(math.atan2(de, dn)) % 360
+
+    @staticmethod
+    def _compass_label(bearing: float) -> str:
+        dirs = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"]
+        idx = round(bearing / 45) % 8
+        return dirs[idx]
 
     def sync_fleet_telemetry(self):
         """Push SwarmManager telemetry into FleetManager state."""
