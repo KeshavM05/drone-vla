@@ -8,6 +8,8 @@ import os
 import time
 import math
 import re
+import logging
+logging.basicConfig(level=logging.INFO, format='%(name)s: %(message)s')
 import rclpy
 from drone_vla.flight.swarm_node import SwarmManager, SwarmState
 from drone_vla.cv.detector import DetectionManager
@@ -39,11 +41,34 @@ def find_marker_gps(world_sdf: str) -> tuple[float, float] | None:
     return lat, lon
 
 
+def discover_camera_topics(num_drones: int) -> dict[int, str]:
+    import subprocess as sp
+    result = sp.run(["ros2", "topic", "list"], capture_output=True, text=True, timeout=5)
+    topics = result.stdout.strip().split("\n") if result.returncode == 0 else []
+    camera_topics = [t for t in topics if t.endswith("imager/image")]
+    mapping: dict[int, str] = {}
+    for topic in camera_topics:
+        for drone_id in range(1, num_drones + 1):
+            if f"_{drone_id}/" in topic or (drone_id == 1 and "cam_45/" in topic):
+                mapping[drone_id] = topic
+                break
+    return mapping
+
+
 def main():
     rclpy.init()
     swarm = SwarmManager(num_drones=2)
 
+    from drone_vla.web.camera import CameraManager
+    cam = CameraManager()
+    camera_topics = discover_camera_topics(2)
+    print(f"Camera topics: {camera_topics}")
+    for drone_id, topic in camera_topics.items():
+        cam.subscribe(swarm, drone_id, topic)
+
     det = DetectionManager(confidence=0.3, inference_interval=0.2)
+    det.set_camera(cam)
+    det.start()
     swarm.set_detector(det)
 
     import threading
@@ -96,20 +121,28 @@ def main():
         return 1
 
     d2 = next(d for d in swarm.drones if d.id == 2)
+    swarm.scout = None  # disable scout — we control D2 manually
 
-    print("\nStep 1: Takeoff (arm + offboard)...")
-    swarm.command_takeoff()
-    for _ in range(60):
+    print("\nStep 1: Waiting 5s for offboard heartbeat warmup...")
+    time.sleep(5)
+    for d in swarm.drones:
+        print(f"  D{d.id}: armed={d.is_armed} offboard={d.is_offboard} nav={d.nav_state}")
+
+    print("Step 1: Takeoff drone 2 only (arm + offboard)...")
+    swarm.command_takeoff(drone_ids=[2])
+    for i in range(60):
         time.sleep(1)
         if swarm.state == SwarmState.IN_FLIGHT:
             break
+        if i % 5 == 0:
+            print(f"  t={i}s D2: armed={d2.is_armed} alt={d2.altitude_agl:.1f}m state={swarm.state.value}")
     if swarm.state != SwarmState.IN_FLIGHT:
         print(f"  ERROR: stuck in state {swarm.state.value}")
+        print(f"  D2: armed={d2.is_armed} offboard={d2.is_offboard} alt={d2.altitude_agl:.1f}m")
         return 1
     print(f"  D2 at {d2.altitude_agl:.1f}m — state: {swarm.state.value}")
 
-    # Disable scout to prevent it from overwriting D2's waypoint
-    swarm.scout = None
+    # Scout already disabled above
 
     from drone_vla.flight.geo import gps_to_ned
     ned_home = gps_to_ned(marker_lat, marker_lon, 8.0, home_lat, home_lon)
@@ -121,6 +154,9 @@ def main():
     print(f"  D2 ref: ({d2.ref_lat:.6f}, {d2.ref_lon:.6f})")
     print(f"  Home:   ({home_lat:.6f}, {home_lon:.6f})")
     print(f"  Offset: {(d2.ref_lat - home_lat)*111320:.1f}m N, {(d2.ref_lon - home_lon)*111320*math.cos(math.radians(home_lat)):.1f}m E")
+    # Set pending servo BEFORE waypoints so it activates immediately on completion
+    # (avoids gap where idle handler sends drone to CA altitude)
+    swarm._pending_servos[2] = "orange"
     swarm.assign_gps_waypoints(2, [
         (marker_lat, marker_lon, 25.0),
         (marker_lat, marker_lon, 8.0),
@@ -153,27 +189,42 @@ def main():
     else:
         print("  No detections!")
 
-    print(f"\nStep 4: Starting visual servo on orange marker...")
-    swarm.command_precision_land(2, target_color="orange")
+    print(f"\nStep 4: Waiting for visual servo (auto-activated by pending_servos)...")
+    # Visual servo was set via _pending_servos — it activates when waypoints complete
+    # If not yet active, the waypoints are still in progress
+    for i in range(5):
+        servo = swarm._visual_servos.get(2)
+        if servo and servo.active:
+            break
+        time.sleep(1)
+        print(f"  waiting for servo... alt={d2.altitude_agl:.1f}m")
 
-    for i in range(45):
+    for i in range(60):
         time.sleep(1)
         servo = swarm._visual_servos.get(2)
         dets = det.get_detections(2)
         color_dets = [d for d in dets if d.source == "color" and "orange" in d.label]
 
         if servo and servo.active:
-            status = f"ACTIVE"
+            status = "ACTIVE"
         elif servo:
             status = "INACTIVE"
         else:
-            status = "REMOVED"
+            status = "LANDED" if d2.altitude_agl < 2.0 else "REMOVED"
 
         print(f"  t={i}s alt={d2.altitude_agl:.1f}m servo={status} color={len(color_dets)} total={len(dets)}")
 
         if not servo or not servo.active:
-            if d2.altitude_agl < 1.0:
-                print("  SUCCESS: Precision landing complete!")
+            if d2.altitude_agl < 2.0:
+                print("  Precision land triggered, waiting for touchdown...")
+                for j in range(15):
+                    time.sleep(1)
+                    print(f"    landing... alt={d2.altitude_agl:.1f}m")
+                    if d2.altitude_agl < 0.3:
+                        print("  SUCCESS: Precision landing complete!")
+                        break
+                else:
+                    print(f"  PARTIAL SUCCESS: servo landed but alt={d2.altitude_agl:.1f}m")
             else:
                 print("  FAIL: Visual servo aborted")
             break

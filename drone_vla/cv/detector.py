@@ -23,6 +23,7 @@ COLOR_RANGES: dict[str, tuple[np.ndarray, np.ndarray]] = {
 
 MIN_MARKER_AREA = 150
 MORPH_KERNEL = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5))
+MORPH_CLOSE_KERNEL = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (7, 7))
 
 BOX_COLORS = {
     "yolo": (0, 255, 0),
@@ -163,13 +164,23 @@ class DetectionManager:
         for name, (lo, hi) in COLOR_RANGES.items():
             display = name.split("_")[0]
             mask = cv2.inRange(hsv, lo, hi)
+            raw_px = int(np.count_nonzero(mask))
+            mask = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, MORPH_CLOSE_KERNEL)
             mask = cv2.morphologyEx(mask, cv2.MORPH_OPEN, MORPH_KERNEL)
+            opened_px = int(np.count_nonzero(mask))
             contours, _ = cv2.findContours(
                 mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE
             )
+            if name in ("orange", "blue") and raw_px > 50 and opened_px == 0:
+                logger.warning(
+                    "Color debug: %s raw_px=%d killed by morph (close+open)",
+                    name, raw_px,
+                )
             for c in contours:
                 area = cv2.contourArea(c)
                 if area < MIN_MARKER_AREA:
+                    if name == "orange":
+                        logger.debug("Color debug: orange contour area=%d < %d", area, MIN_MARKER_AREA)
                     continue
                 x, y, w, h = cv2.boundingRect(c)
                 conf = min(area / 2000.0, 0.99)

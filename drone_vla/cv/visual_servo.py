@@ -18,7 +18,7 @@ FRAME_W = 640
 FRAME_H = 480
 CAMERA_HFOV_DEG = 100.0
 
-DESCENT_RATE = 0.5
+DESCENT_RATE = 1.5
 MIN_LAND_ALT = 1.5
 MAX_CENTER_ERR_PX = 50
 APPROACH_ALT = 8.0
@@ -63,17 +63,20 @@ class VisualServo:
         self.active = False
         self._lost_since: float | None = None
         self._lost_timeout = 8.0
+        self._descent_z: float | None = None
 
     def start(self):
         self.active = True
         self.pid.reset()
         self._lost_since = None
+        self._descent_z = None
         logger.info("Visual servo started — tracking %s_marker", self.target_color)
 
     def stop(self):
         self.active = False
         self.pid.reset()
         self._lost_since = None
+        self._descent_z = None
 
     def _pixels_to_meters(self, alt_agl: float) -> float:
         ground_width = 2.0 * alt_agl * math.tan(math.radians(CAMERA_HFOV_DEG / 2))
@@ -95,13 +98,15 @@ class VisualServo:
         if marker is None:
             if self._lost_since is None:
                 self._lost_since = now
+            lost_dur = now - self._lost_since
+            if int(lost_dur * 2) % 2 == 0 or lost_dur < 0.5:
                 all_labels = [d.label for d in detections]
                 logger.warning(
-                    "Servo: no %s marker. pos=(%.1f,%.1f) alt=%.1fm hdg=%.0f° dets=%s",
-                    label_prefix, drone_pos.x, drone_pos.y, alt_agl,
-                    math.degrees(drone_heading_rad), all_labels,
+                    "Servo: no %s marker (lost %.1fs). pos=(%.1f,%.1f) alt=%.1fm dets=%s",
+                    label_prefix, lost_dur, drone_pos.x, drone_pos.y, alt_agl,
+                    all_labels,
                 )
-            elif now - self._lost_since > self._lost_timeout:
+            if lost_dur > self._lost_timeout:
                 logger.warning("Visual servo: marker lost for %.1fs, aborting", self._lost_timeout)
                 self.stop()
                 return None
@@ -155,9 +160,13 @@ class VisualServo:
 
         centered = error_px < MAX_CENTER_ERR_PX
         if centered and alt_agl > MIN_LAND_ALT:
-            target_z = drone_pos.z + DESCENT_RATE * dt
+            if self._descent_z is None:
+                self._descent_z = drone_pos.z
+            self._descent_z += DESCENT_RATE * dt
+            target_z = self._descent_z
         else:
             target_z = drone_pos.z
+            self._descent_z = None
 
         should_land = centered and alt_agl <= MIN_LAND_ALT
 
