@@ -8,7 +8,18 @@ tags:
 ---
 # Master Project Plan
 
-> **Goal:** One operator speaks into a mic. Three physical drones take off, form a triangle, sweep a search area, and return — all autonomously. Captured on video for demo day.
+> **Goal:** One operator speaks into a mic. Drones take off, form a triangle, sweep a search area, and return — all autonomously. Captured on video for demo day.
+
+## Progress as of Dec 7 (Day 9)
+
+| Phase | Status | Notes |
+|-------|--------|-------|
+| **Phase 0**: Foundation | **✓ Done** | Pivoted from ArduPilot to PX4+ROS2 on Day 1. 2-drone swarm flying. |
+| **Phase 1**: Core Pipeline | **✓ Done** | NLP → fleet → path → swarm → PX4 working end-to-end. 13 mission types. |
+| **Phase 2**: Voice + Sensors | **Partial** | Cameras working (2x on local + EC2). Browser voice input works. Whisper STT not integrated. |
+| **Phase 3**: Intelligence | **Partial** | YOLO + Claude Vision + scout-and-land + visual servoing built. Multi-mission orchestration not done. |
+| **Phase 4**: Physical | **Not started** | Hardware not procured. |
+| **Phase 5**: Demo | **Not started** | — |
 
 ## Constraints
 

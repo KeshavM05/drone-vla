@@ -16,7 +16,7 @@ This dev machine has a 149 GB partition. PX4 SITL simulation and build artifacts
 PX4 SITL generates two types of disk-eating output:
 
 1. **`.ulg` flight logs** written to `~/PX4-Autopilot/build/px4_sitl_default/rootfs/*/log/` — hundreds of MB per hour per drone
-2. **stdout logs** — the start script previously redirected PX4 stdout to `/tmp/px4_drone*.log`, which grew to **11 GB each** (22 GB total for 3 drones)
+2. **stdout logs** — the start script previously redirected PX4 stdout to `/tmp/px4_drone*.log`, which grew to **11 GB each** (22 GB total for 2 drones)
 
 On 2026-11-19, .ulg logs consumed **27+ GB** in 7.5 hours. On 2026-11-21, stdout logs consumed **22+ GB**. Both incidents filled the disk completely.
 

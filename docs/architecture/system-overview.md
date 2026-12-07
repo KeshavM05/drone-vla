@@ -1,97 +1,231 @@
 ---
 title: System Overview
-description: 4-tier architecture from natural language input to autonomous drone flight
+description: "5-tier architecture: NL input → intent extraction → mission planning → swarm coordination → PX4 flight, plus CV pipeline"
 tags:
   - architecture
   - overview
 ---
 # System Overview
 
-Drone VLA is a 4-tier pipeline that translates natural language operator commands into coordinated multi-drone autonomous missions.
+AegisSwarm is a 5-tier architecture: natural language input → intent extraction → mission planning → swarm coordination → PX4 flight control, with a parallel computer vision pipeline for autonomous detection and precision landing.
 
 ## Architecture Diagram
 
 ```mermaid
 flowchart TD
-    A["Operator Voice / Text Input"] --> B
-
-    subgraph TIER1["Tier 1: Cognitive Tactical Parser"]
-        B["Speech-to-Text\nfaster-whisper"] --> C["Intent Extraction\nClaude via AWS Bedrock"]
-        C --> D["Mission Schema\nPydantic MissionCommand"]
+    subgraph T1["Tier 1: Operator Interface"]
+        CC[Command Center<br/>FastAPI + WebSocket]
+        Voice[Browser Voice Input]
+        Text[Text Command Input]
     end
 
-    subgraph TIER2["Tier 2: Swarm Orchestrator"]
-        D --> E["Fleet Manager\nAllocation + Health"]
-        E --> F["Path Planner\nVoronoi + Lawnmower"]
-        F --> G["Mission Executor\nWaypoint Dispatch"]
+    subgraph T2["Tier 2: Intent Extraction"]
+        NLP[IntentParser<br/>Claude Haiku 4.5 via Bedrock]
+        Schemas[Pydantic MissionCommand]
     end
 
-    subgraph TIER3["Tier 3: Flight Bridge"]
-        G --> H["ROS2 px4_msgs\nOffboard Control"]
-        H --> I["PX4 SITL v1.16\nper-drone instance"]
+    subgraph T3["Tier 3: Mission Planning"]
+        Fleet[FleetManager<br/>allocation + telemetry]
+        Exec[MissionExecutor<br/>command → waypoints]
+        PP[PathPlanner<br/>sweep, formation, orbit]
     end
 
-    subgraph TIER4["Tier 4: Edge Sensing"]
-        I --> J["Gazebo Harmonic\nCamera + Sensors"]
-        J --> K["MicroXRCE-DDS\nROS2 Topics"]
+    subgraph T4["Tier 4: Swarm Coordination"]
+        SM[SwarmManager<br/>ROS2 node]
+        CA[CollisionAvoidance<br/>3-layer]
+        Drones[PX4Drone ×2]
     end
 
-    K -.->|"Telemetry + Detections"| E
+    subgraph T5["Tier 5: Computer Vision"]
+        Det[DetectionManager<br/>YOLO + HSV color]
+        Scout[ScoutCoordinator<br/>45° camera → GPS]
+        VS[VisualServo<br/>PID precision landing]
+        Vision[VisionAnalyzer<br/>Claude Bedrock scene]
+    end
+
+    subgraph Sim["Simulation"]
+        PX4[PX4 SITL ×2]
+        GZ[Gazebo Harmonic]
+        XRCE[MicroXRCE-DDS]
+        Bridge[ros_gz_image bridge]
+    end
+
+    Voice --> CC
+    Text --> CC
+    CC -->|WebSocket| NLP
+    NLP --> Schemas
+    Schemas -->|LAND/RTH/TAKEOFF| SM
+    Schemas -->|complex missions| Exec
+    Exec --> Fleet
+    Exec --> PP
+    PP -->|waypoints| Exec
+    Exec -->|GPS waypoints| SM
+    SM --> CA
+    CA --> Drones
+    Drones -->|ROS2 px4_msgs| XRCE
+    XRCE --> PX4
+    PX4 --> GZ
+    GZ -->|camera frames| Bridge
+    Bridge -->|ROS2 sensor_msgs| Det
+    Det --> Scout
+    Scout -->|marker GPS| SM
+    SM --> VS
+    CC -->|MJPEG stream| Bridge
+    Det --> Vision
+
+    style T1 fill:#1a2744
+    style T2 fill:#1a2744
+    style T3 fill:#1a2744
+    style T4 fill:#1a2744
+    style T5 fill:#1a2744
+    style Sim fill:#0d1b2a
 ```
 
-## Tier Breakdown
+## Tier 1: Operator Interface
 
-### Tier 1: Cognitive Tactical Parser
+**Command Center** (`drone_vla/web/app.py` + `static/index.html`)
 
-**Purpose:** Convert spoken or typed natural language into deterministic mission specifications.
+Single-page web application at `http://localhost:8080` with 3-column AegisSwarm layout:
 
-| Component | Module | Role |
-|-----------|--------|------|
-| Speech-to-Text | `stt/whisper_engine.py` | Real-time mic transcription via faster-whisper with VAD |
-| Intent Parser | `nlp/intent_parser.py` | Claude on AWS Bedrock extracts structured [MissionCommand](../api/mission-schemas.md) JSON |
-| Schemas | `nlp/schemas.py` | Pydantic v2 models defining all mission types and parameters |
+- **Left rail**: Fleet telemetry cards (ALT/SPD/HDG, GPS, waypoint progress), collision avoidance matrix
+- **Center**: SVG tactical map with drone markers, heading arrows, avoidance rings; NL command console with conversation history and quick-command chips; voice input via Web Speech API
+- **Right rail**: MJPEG camera wall with spotlight + secondary feeds, Ask Vision buttons, Claude Vision analysis card, system logs with Copy button
 
-**Key design decision:** Claude via AWS Bedrock was chosen over local models for superior structured output reliability. Temperature is set to 0.0 for deterministic parsing.
+All data streams live via WebSocket at 2Hz. The `SwarmBridge` class bridges the UI to the backend pipeline.
 
-### Tier 2: Swarm Orchestrator
+**Modes:**
+- `--live`: Connected to PX4 via ROS2. Commands execute on real (simulated) drones.
+- Default: Simulated telemetry for UI development.
 
-**Purpose:** Allocate drones to missions, plan collision-free paths, execute with failover.
+## Tier 2: Intent Extraction
 
-| Component | Module | Role |
-|-----------|--------|------|
-| Fleet Manager | `orchestrator/fleet_manager.py` | Tracks drone state, allocates by battery/availability, handles [failover](./data-flow.md) |
-| Path Planner | `orchestrator/path_planner.py` | Voronoi decomposition for area search, formations, orbits, patrols |
-| Mission Executor | `orchestrator/mission_executor.py` | Dispatches waypoint plans to individual drones |
+**IntentParser** (`drone_vla/nlp/intent_parser.py`)
 
-**Key design decision:** Voronoi spatial decomposition ensures each drone covers a unique cell with minimal overlap. Failover is automatic — if a drone drops, the orchestrator reassigns its sector to the next available drone.
+- Uses Claude Haiku 4.5 on AWS Bedrock (`us.anthropic.claude-haiku-4-5-v1`)
+- System prompt includes SAR village layout with GPS coordinates so it generates real waypoints
+- 10-message conversation history for follow-up commands ("within 100m radius")
+- Outputs `ParsedIntent` containing one or more `MissionCommand` objects
+- Handles multi-command utterances: "drones 1 and 2 formation, drone 3 orbit"
+- Asks for clarification on ambiguous commands
 
-### Tier 3: Flight Bridge
+**Mission Types (11):**
 
-**Purpose:** Abstract hardware communication. All drone control flows through ROS2 px4_msgs to PX4 via MicroXRCE-DDS.
+| Type | Example Command |
+|------|----------------|
+| TAKEOFF | "all drones take off to 20 meters" |
+| LAND | "drone 1 land" |
+| RTH | "return to home" |
+| SEARCH | "search the area north of here" |
+| PATROL | "patrol the perimeter" |
+| ORBIT | "orbit that building" |
+| FORMATION | "fly triangle formation" |
+| GOTO | "go to altitude 25 meters" |
+| LOITER | "hold position at 30 meters" |
+| SET_HEADING | "drone 1 face north" |
+| PRECISION_LAND | "land on the blue marker" |
 
-| Component | Module | Role |
-|-----------|--------|------|
-| Drone Controller | `flight/drone_controller.py` | Per-drone offboard control: arm, takeoff, trajectory setpoints, land |
-| ROS2 Bridge | `flight/ros2_bridge.py` | Publishes `OffboardControlMode`, `TrajectorySetpoint`, `VehicleCommand` per drone |
+## Tier 3: Mission Planning
 
-**Key design decision:** Switched from ArduPilot to PX4 v1.16 on Day 1 — ArduPilot multi-instance SITL was unstable. PX4 provides native ROS2 integration via MicroXRCE-DDS without needing ros_gz_bridge for command/control. See [PX4 SITL Setup](../guides/px4-sitl-setup.md) for details.
+**FleetManager** (`drone_vla/orchestrator/fleet_manager.py`)
+- Tracks drone states, positions, and capabilities
+- Allocates drones to missions by availability
+- Syncs telemetry from SwarmManager every tick
 
-### Tier 4: Edge Sensing (Simulation)
+**MissionExecutor** (`drone_vla/orchestrator/mission_executor.py`)
+- Converts `MissionCommand` → GPS waypoint sequences
+- Routes simple commands (LAND/RTH/TAKEOFF) directly to SwarmManager
+- Routes complex missions through PathPlanner first
 
-**Purpose:** Gazebo Harmonic provides simulated cameras and sensors; MicroXRCE-DDS exposes PX4 telemetry as ROS2 topics.
+**PathPlanner** (`drone_vla/orchestrator/path_planner.py`)
+- Boustrophedon lawnmower sweep (15m lane width default)
+- Formation patterns: triangle, line, V, diamond
+- Orbit: circular path around a center point
+- Perimeter patrol: polygon boundary following
 
-| Component | Config | Role |
-|-----------|--------|------|
-| PX4 SITL | `scripts/start_px4_swarm.sh` | 3 simulated x500 quadcopter instances |
-| Gazebo Harmonic | Started by PX4 drone 1 | Physics + rendering engine |
-| MicroXRCE-DDS Agent | UDP port 8888 | Bridges PX4 uORB topics to ROS2 |
+## Tier 4: Swarm Coordination
 
-## ROS2 Integration
+**SwarmManager** (`drone_vla/flight/swarm_node.py`)
+- Central ROS2 node (`rclpy.node.Node`)
+- Creates `PX4Drone` controllers for each drone instance
+- Command-driven state machine: `PREFLIGHT → ARMING → ARMED → IN_FLIGHT → LANDING → LANDED`
+- Repeatable takeoff/land cycle with per-drone state tracking
+- Runs collision avoidance every tick
+- Runs `_scout_tick()` every in-flight tick for autonomous marker detection
+- Dispatches lander drone when scout detects a marker
 
-The standalone pipeline (`main.py`) works without ROS2. When ROS2 is available, three nodes wrap the pipeline:
+**PX4Drone** (`drone_vla/flight/px4_drone.py`)
+- Single-drone offboard control via ROS2 px4_msgs
+- Publishes: `OffboardControlMode`, `TrajectorySetpoint`, `VehicleCommand`
+- Subscribes: `VehicleStatus`, `VehicleLocalPosition`, `VehicleGlobalPosition`
+- Force-arm capability (param2=21196 to bypass preflight checks)
 
-1. **STT Node** (`ros2_bridge/stt_node.py`) — publishes to `operator/speech_text`
-2. **Intent Node** (`ros2_bridge/intent_node.py`) — subscribes to speech, publishes to `operator/mission_command`
-3. **Orchestrator Node** (`ros2_bridge/orchestrator_node.py`) — subscribes to commands, drives the fleet
+**CollisionAvoidance** (`drone_vla/flight/collision_avoidance.py`)
+- 3-layer system: altitude deconfliction, separation monitoring, reactive avoidance
+- Default altitudes: Drone 1 = 15m, Drone 2 = 20m
+- Log throttling: 1 message per 5s per drone pair
 
-This decoupled design means any component can be replaced independently (e.g., swap Claude for a local LLM by replacing only the intent node).
+## Tier 5: Computer Vision
+
+**DetectionManager** (`drone_vla/cv/detector.py`)
+- Two backends: YOLOv8n (COCO objects) + HSV color filtering (SAR markers)
+- Annotated camera stream with bounding boxes
+- Detection alerts broadcast to Command Center via WebSocket
+
+**ScoutCoordinator** (`drone_vla/cv/scout.py`)
+- Takes 45° camera pixel detections → ground-plane GPS estimate
+- Uses altitude + camera pitch + heading → forward/lateral offset → `offset_gps()`
+- Deduplication: markers within 10m of existing sightings are ignored
+
+**VisualServo** (`drone_vla/cv/visual_servo.py`)
+- PID controller for centering over colored markers (blue/orange/red/yellow)
+- Computes NED corrections from pixel error
+- Descends when centered, triggers land command at 1.5m AGL
+- Ticks at 10Hz in SwarmManager's `_handle_in_flight()`
+
+**VisionAnalyzer** (`drone_vla/cv/vision.py`)
+- Sends camera JPEG to Claude Bedrock for scene description
+- "What do you see?" triggers analysis via `scene_analysis` mission type
+
+## Simulation Stack
+
+- **PX4 v1.16 SITL**: 2 instances, each a separate Linux process
+- **Gazebo Harmonic**: Physics + rendering + camera sensors
+- **MicroXRCE-DDS Agent**: Bridges PX4 uORB topics to ROS2 DDS
+- **ros_gz_image bridge**: Gazebo camera frames → ROS2 `sensor_msgs/Image`
+  - Must use `ros-humble-ros-gzharmonic-image` (NOT the Fortress variant)
+- **Custom drone models**: `x500_mono_cam_45` (45° scout), `x500_mono_cam_down` (90° nadir lander)
+- **Custom worlds**: `sar_village.sdf`, `baylands_sar.sdf` (randomized marker placement)
+
+## Key Files
+
+```
+drone_vla/
+  web/app.py              — Command Center backend (FastAPI + WebSocket)
+  web/camera.py           — CameraManager: ROS2 image → JPEG
+  web/static/index.html   — Command Center frontend
+  nlp/intent_parser.py    — Claude Bedrock NLP
+  nlp/schemas.py          — Pydantic mission models
+  orchestrator/fleet_manager.py   — Drone allocation
+  orchestrator/mission_executor.py — Command → waypoints
+  orchestrator/path_planner.py    — Sweep/formation/orbit patterns
+  flight/swarm_node.py    — SwarmManager (ROS2 node)
+  flight/px4_drone.py     — Single-drone PX4 control
+  flight/collision_avoidance.py — 3-layer CA
+  flight/geo.py           — GPS/NED utilities
+  cv/detector.py          — YOLO + HSV detection
+  cv/scout.py             — 45° camera → GPS estimate
+  cv/visual_servo.py      — PID precision landing
+  cv/vision.py            — Claude Vision scene analysis
+  stt/whisper_engine.py   — faster-whisper (not yet integrated)
+scripts/
+  start_px4_swarm.sh      — Launch Gazebo + drones + bridges
+  start_command_center.py — Launch CC in live or sim mode
+  setup_px4_models.sh     — Symlink models + worlds into PX4
+  ec2_launch.sh           — Full EC2 stack launcher
+models/
+  x500_mono_cam_45/       — Scout camera drone model
+  x500_mono_cam_down/     — Nadir lander drone model
+worlds/
+  sar_village.sdf         — SAR village with buildings + markers
+  baylands_sar.sdf        — Baylands terrain with random markers
+```

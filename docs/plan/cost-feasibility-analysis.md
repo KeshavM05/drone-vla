@@ -10,6 +10,8 @@ tags:
 ---
 # Cost and Long-Term Feasibility Analysis
 
+> **Historical document (Nov 18).** Business/scaling projections written before coding started. Financial model assumptions are still directionally correct. Cloud costs section should be updated with actual EC2 usage (~$2.42/hr for g5.4xlarge).
+
 Parent: [Master Plan](./master-plan.md)
 
 This document covers every dollar from the 8-week MVP build through a 12-month path to first paying customer. Numbers are realistic ranges, not best-case fantasies.

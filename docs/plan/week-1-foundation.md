@@ -10,9 +10,11 @@ tags:
 
 Parent: [Master Plan](./master-plan.md)
 
-## Goal
+> **Status: COMPLETE (with pivots).** Original plan was ArduPilot + MAVSDK. Pivoted to PX4 + ROS2 on Day 1 due to ArduPilot multi-instance instability. All goals achieved: 3-drone swarm flying formations in Gazebo via Python. See [Daily Log](./daily-log.md) Days 1-4 for the actual narrative.
 
-ArduPilot SITL + Gazebo running with 3 drones controllable via Python scripts.
+## Original Goal (modified)
+
+~~ArduPilot~~ **PX4 v1.16** SITL + Gazebo Harmonic running with ~~3~~ **2** drones controllable via ROS2 Python scripts.
 
 ## Day 1 (Mon 11/18): ArduPilot SITL Single Instance
 

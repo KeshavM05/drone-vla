@@ -1,53 +1,52 @@
 ---
 title: Drone VLA Documentation
-description: Hub for all project documentation — architecture, guides, API reference, and milestones
+description: Hub for all project documentation — architecture, guides, API reference, planning, and milestones
 tags:
   - index
   - overview
 ---
-# Drone VLA — Natural Language Drone Swarm C2
+# Drone VLA Documentation
 
-Documentation hub for the Drone VLA project: a system that lets a single operator command a swarm of autonomous drones using natural language voice commands.
+AegisSwarm: Natural language drone swarm command and control. PX4 SITL + Gazebo Harmonic + ROS2 Humble + Claude Bedrock.
 
-## Documentation Map
+## Architecture
 
-### [Architecture](./architecture/system-overview.md)
-System design, tier breakdown, and design decisions.
+- [System Overview](./architecture/system-overview.md) — 5-tier architecture: NL input → intent → planning → swarm → PX4, plus CV pipeline
+- [Data Flow](./architecture/data-flow.md) — End-to-end command execution, scout-and-land, telemetry, camera feeds
+- [Collision Avoidance](./architecture/collision-avoidance.md) — 3-layer CA: altitude deconfliction, separation, reactive avoidance
+- [Safety Guardrails](./architecture/guardrails.md) — Requirements for real drone testing (geofencing, battery, kill switch)
 
-- [System Overview](./architecture/system-overview.md) — 4-tier pipeline from voice to flight
-- [Collision Avoidance](./architecture/collision-avoidance.md) — Altitude layering, separation monitoring, reactive avoidance
-- [Safety Guardrails](./architecture/guardrails.md) — All safety systems required before real drone testing
-- [Data Flow](./architecture/data-flow.md) — How a spoken command becomes coordinated drone movement
-
-### [Guides](./guides/getting-started.md)
-Setup and development guides.
+## Guides
 
 - [Getting Started](./guides/getting-started.md) — Environment setup, first simulation run
-- [PX4 SITL Setup](./guides/px4-sitl-setup.md) — PX4 v1.16 multi-drone SITL with Gazebo + MicroXRCE-DDS + ROS2
-- [Command Center](./guides/command-center.md) — Mission control dashboard with NLP command input
-- [Disk Management](./guides/disk-management.md) — Preventing PX4 from filling the disk, cleanup procedures
-- [Command Center](./guides/command-center.md) — Web-based mission control dashboard
+- [PX4 SITL Setup](./guides/px4-sitl-setup.md) — Multi-drone SITL with mixed camera models and ROS2
+- [Command Center](./guides/command-center.md) — Web dashboard: fleet status, map, cameras, NLP commands
+- [Disk Management](./guides/disk-management.md) — PX4 log cleanup and disk space rules
+- [EC2 Remote Sim](/guides/ec2-remote-sim) — GPU instance setup, launch script, DCV remote desktop
+- [Environment Sync](/guides/env-sync) — Keeping local and EC2 environments in parity
 
-### [API Reference](./api/mission-schemas.md)
-Module-level documentation and data contracts.
+## API Reference
 
-- [Mission Schemas](./api/mission-schemas.md) — Pydantic models for all mission types
-- [Fleet Manager API](./api/fleet-manager.md) — Drone allocation, failover, telemetry
+- [Mission Schemas](./api/mission-schemas.md) — Pydantic models: 13 mission types, MissionCommand, ParsedIntent
+- [Fleet Manager](./api/fleet-manager.md) — Drone allocation, telemetry tracking, failover
 
-### [Project Plan](./plan/master-plan.md)
-8-week master plan from scaffold to physical demo.
+## Plan
 
-- [Master Plan](./plan/master-plan.md) — Full 8-week timeline with Gantt chart
-- [Hardware Recommendations](./plan/hardware-recommendations.md) — 3-tier drone hardware options
-- [Week 1: Foundation](./plan/week-1-foundation.md) — SITL + Gazebo environment setup
-- [Weeks 2-3: Core Pipeline](./plan/week-2-3-core-pipeline.md) — NLP-to-flight integration
-- [Cost & Feasibility Analysis](./plan/cost-feasibility-analysis.md) — Full financial breakdown and scaling projections
-- [Hardware Feasibility](./plan/feasibility-analysis.md) — SpeedyBee F405 V4 purchase decision and ordering plan
-- [Feature Backlog](./plan/feature-backlog.md) — All features: built, in-progress, and planned
 - [Current Status](./plan/current-status.md) — Living snapshot of what works today
-- [Daily Log](./plan/daily-log.md) — Accountability journal
+- [Daily Log](./plan/daily-log.md) — Accountability journal (Day 1–8)
+- [Feature Backlog](./plan/feature-backlog.md) — All features: built, in-progress, and planned
+- [Master Plan](./plan/master-plan.md) — 8-week plan with phase progress tracking
 
-### [Milestones](./milestones/phase-1-simulation.md)
-Project timeline and accountability checkpoints.
+## Milestones
 
-- [Phase 1: Simulation](./milestones/phase-1-simulation.md) — 14-day MVP plan with hard checkpoints
+- [Phase 1: Simulation MVP](./milestones/phase-1-simulation.md) — **Achieved Dec 4.** NL command → drone execution in Gazebo.
+
+## Historical Planning
+
+These docs were written before coding started (Nov 18) and contain ArduPilot-era assumptions. Preserved as records of the planning process.
+
+- [Week 1: Foundation](./plan/week-1-foundation.md) — SITL + Gazebo setup (completed with PX4 pivot)
+- [Weeks 2-3: Core Pipeline](./plan/week-2-3-core-pipeline.md) — NLP-to-flight integration (largely complete)
+- [Cost Feasibility](./plan/cost-feasibility-analysis.md) — Financial projections and scaling model
+- [Hardware Feasibility](./plan/feasibility-analysis.md) — DIY drone cost analysis
+- [Hardware Recommendations](./plan/hardware-recommendations.md) — Physical drone hardware options

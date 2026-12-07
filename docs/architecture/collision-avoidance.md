@@ -93,7 +93,7 @@ All values in `drone_vla/config.py` under `CollisionAvoidanceConfig`:
 
 ## Log Throttling (Added Day 5)
 
-Collision avoidance warnings are throttled to **1 message per 5 seconds per drone pair**. Without throttling, 3 drones on the ground (all within 5m) generated ~30 log messages/second, which:
+Collision avoidance warnings are throttled to **1 message per 5 seconds per drone pair**. Without throttling, 2 drones on the ground (all within 5m) generated ~30 log messages/second, which:
 
 1. Flooded the WebSocket connection to the browser
 2. Caused Chrome to freeze/crash

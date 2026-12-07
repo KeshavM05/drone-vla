@@ -7,13 +7,15 @@ tags:
   - week-3
   - pipeline
 ---
-# Weeks 2-3: Core Pipeline (Nov 25 - Dec 4)
+# Weeks 2-3: Core Pipeline (Nov 25 - Dec 7)
 
 Parent: [Master Plan](./master-plan.md)
 
+> **Status: LARGELY COMPLETE.** Core goal achieved on Day 7: type a command, watch drones execute in Gazebo. Additionally built: Command Center UI, YOLO detection, Claude Vision, visual servoing, scout-and-land coordination, EC2 GPU sim. Not done: Whisper STT backend, formal test suite, battery auto-RTH. See [Daily Log](./daily-log.md) Days 5-8.
+
 ## Goal
 
-Type a natural language command and watch drones execute it in simulation.
+Type a natural language command and watch drones execute it in simulation. **✓ Done.**
 
 ## Day 8 (Mon 11/25): Intent Parser Standalone Testing
 

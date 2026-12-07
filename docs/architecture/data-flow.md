@@ -1,140 +1,129 @@
 ---
 title: Data Flow
-description: End-to-end trace of how a voice command becomes coordinated drone movement
+description: End-to-end trace of command execution, autonomous scout-and-land, telemetry streaming, and camera feeds
 tags:
   - architecture
   - data-flow
 ---
-# Data Flow: Voice Command to Drone Movement
+# Data Flow
 
-This document traces a single operator command through the entire [4-tier pipeline](./system-overview.md).
+End-to-end trace of how a command becomes coordinated drone movement, plus the autonomous scout-and-land pipeline.
 
-## Example Command
-
-> "Drones 1 and 2, form a triangle at 20 meters and orbit the central building."
-
-## Step-by-Step Flow
+## Command Execution Flow
 
 ```mermaid
 sequenceDiagram
     participant Op as Operator
-    participant STT as WhisperSTT
-    participant LLM as Claude (Bedrock)
-    participant FM as FleetManager
-    participant PP as PathPlanner
-    participant ME as MissionExecutor
-    participant D1 as Drone 1
-    participant D2 as Drone 2
+    participant CC as Command Center
+    participant NLP as IntentParser
+    participant Bridge as SwarmBridge
+    participant Exec as MissionExecutor
+    participant SM as SwarmManager
+    participant PX4 as PX4 Drone
 
-    Op->>STT: "Drones 1 and 2, form a triangle..."
-    STT->>LLM: text transcript
-    LLM->>ME: ParsedIntent JSON
-    ME->>FM: allocate_drones(cmd)
-    FM-->>ME: [Drone1, Drone2]
-    ME->>PP: plan_formation(triangle, 2 drones)
-    PP-->>ME: [Waypoint(D1), Waypoint(D2)]
-    ME->>D1: execute_waypoints([wp1])
-    ME->>D2: execute_waypoints([wp2])
-    D1-->>FM: telemetry stream
-    D2-->>FM: telemetry stream
+    Op->>CC: "drone 1 search the area"
+    CC->>NLP: parse(text, fleet_state)
+    NLP->>NLP: Claude Bedrock (Haiku 4.5)
+    NLP-->>CC: ParsedIntent [MissionCommand]
+    CC->>Bridge: _execute_command()
+
+    alt Simple (LAND/RTH/TAKEOFF/LOITER/GOTO/SET_HEADING)
+        Bridge->>SM: command_land() / command_takeoff() / etc.
+    else Complex (SEARCH/FORMATION/PATROL/ORBIT)
+        Bridge->>Exec: execute_command(MissionCommand)
+        Exec->>Exec: allocate drones + plan waypoints
+        Exec->>SM: assign_gps_waypoints(drone_id, waypoints)
+    end
+
+    SM->>SM: deconflict altitude via CA
+    SM->>PX4: publish_trajectory(x, y, z, yaw)
+    PX4->>PX4: ROS2 px4_msgs → MicroXRCE → PX4 SITL
 ```
 
-### Step 1: Speech-to-Text
+## Mission Types and Routing
 
-The `WhisperSTT` engine continuously monitors the microphone. When voice activity is detected (RMS > threshold), it records until 1.5s of silence, then transcribes the audio chunk using faster-whisper.
+| Mission Type | Routing | Handler |
+|-------------|---------|--------|
+| TAKEOFF | Direct | `SwarmManager.command_takeoff()` |
+| LAND | Direct | `SwarmManager.command_land()` |
+| RTH | Direct | `SwarmManager.command_land()` (goes home first) |
+| GOTO | Direct | `SwarmManager.assign_gps_waypoints()` |
+| LOITER | Direct | `SwarmManager.command_hold()` + altitude change |
+| SET_HEADING | Direct | `SwarmManager.command_yaw()` |
+| PRECISION_LAND | Direct | `SwarmManager.command_precision_land()` → VisualServo |
+| SCENE_ANALYSIS | Direct | `VisionAnalyzer.analyze()` → Claude Bedrock |
+| SEARCH | Via Executor | PathPlanner boustrophedon sweep |
+| PATROL | Via Executor | PathPlanner perimeter polygon |
+| ORBIT | Via Executor | PathPlanner circular path |
+| FORMATION | Via Executor | PathPlanner formation positions |
 
-- **Input:** Raw audio (16kHz, float32)
-- **Output:** `"Drones 1 and 2, form a triangle at 20 meters and orbit the central building."`
-- **Latency:** ~200ms for base.en model on CPU
+## NLP Conversation Context
 
-### Step 2: Intent Extraction
+The IntentParser maintains a 10-message sliding window so follow-up commands carry context:
 
-The `IntentParser` sends the transcript to Claude on AWS Bedrock with a system prompt that defines all mission types, drone assignment syntax, and the [MissionCommand schema](../api/mission-schemas.md).
-
-- **Input:** Text + current fleet state summary
-- **Output:**
-```json
-{
-  "commands": [{
-    "mission_type": "formation_flight",
-    "assignment": {"drone_ids": [1, 2]},
-    "formation_type": "triangle",
-    "altitude_agl_m": 20.0,
-    "center_point": null,
-    "raw_intent": "Drones 1 and 2, form a triangle at 20 meters..."
-  }],
-  "confidence": 0.92
-}
 ```
-- **Latency:** ~800ms via Bedrock
+Operator: "search the area north of the warehouse"
+  → ParsedIntent: SEARCH with center_point north of warehouse GPS
 
-### Step 3: Fleet Allocation
+Operator: "within 100 meter radius"
+  → ParsedIntent: SEARCH (same center, radius=100m) — LLM infers from history
+```
 
-The `FleetManager` checks that drones 1 and 2 are available and healthy. If either is unavailable, it logs a warning and filters to only available drones.
+Fleet state summary is included in each request so the LLM knows which drones are available and their current positions.
 
-- **Battery check:** Must be above `min_battery_pct` (default 20%)
-- **Status check:** Must be `idle` or `landed`
-- **Assigns:** Mission ID (e.g., `M0001`), updates status to `in_mission`
+## Autonomous Scout-and-Land Pipeline
 
-### Step 4: Path Planning
+This runs independently of operator commands, every SwarmManager tick when drones are in flight:
 
-The `PathPlanner.plan_formation()` computes GPS positions for each drone in a triangle formation centered on the specified point (or the centroid of current positions if no center given).
+```mermaid
+sequenceDiagram
+    participant GZ as Gazebo Camera
+    participant Br as ros_gz_image
+    participant Det as DetectionManager
+    participant Scout as ScoutCoordinator
+    participant SM as SwarmManager
+    participant VS as VisualServo
+    participant Lander as PX4 Drone 2
 
-- **Spacing:** 10m default between positions
-- **Heading:** Aligned to command heading or 0 degrees
-- **Output:** One `Waypoint` per drone
+    GZ->>Br: Camera frame (Gazebo topic)
+    Br->>Det: ROS2 sensor_msgs/Image
+    Det->>Det: HSV color filter (orange/blue markers)
+    Det-->>SM: _scout_tick() reads detections
+    SM->>Scout: process_detections(detections, drone_pose)
+    Scout->>Scout: pixel → angular offset → ground GPS
+    Scout-->>SM: new MarkerSighting (undispatched)
+    SM->>SM: _dispatch_lander(sighting)
+    SM->>Lander: assign_gps_waypoints(marker GPS)
+    Note over Lander: Flies to estimated marker position
+    SM->>VS: start() with target color
+    VS->>VS: PID: center over marker + descend
+    VS-->>Lander: NED corrections every tick
+    Note over Lander: Lands when centered + alt ≤ 1.5m
+```
 
-### Step 5: Waypoint Execution
+**Scout geometry:** The 45° camera sees the ground at an angle. ScoutCoordinator converts pixel position → angular offset from camera center → forward/lateral distance using altitude and camera pitch → GPS via `offset_gps()`. Markers within 10m of an existing sighting are deduplicated.
 
-The `MissionExecutor` dispatches waypoints through a `send_waypoints_fn` callback that bridges to `SwarmManager`. The callback converts `Waypoint(lat, lon, alt_m)` objects to GPS tuples and calls `SwarmManager.assign_gps_waypoints()`. For RTH commands, it calls `SwarmManager.command_land()` directly.
+## Telemetry Flow (WebSocket)
 
-Simple commands (LAND, RTH, TAKEOFF) bypass the executor entirely — `SwarmBridge._execute_command()` sends them straight to SwarmManager.
+The Command Center broadcasts telemetry to all connected browsers at 2Hz:
 
-Each `PX4Drone` receives trajectory setpoints via ROS2 px4_msgs and the collision avoidance layer ensures altitude deconfliction and separation monitoring.
+```
+SwarmManager.get_telemetry()
+  → per-drone: {id, pos, vel, heading, altitude, is_armed, state, task_progress}
+  → SwarmBridge.sync_fleet_telemetry() updates FleetManager
+  → WebSocket JSON broadcast to all /ws clients
+  → Browser renders: fleet cards, map markers, camera feeds
+```
 
-### Step 6: Continuous Telemetry
+## Camera Feed Flow
 
-Each drone streams position, heading, and battery data back to the `FleetManager` at ~1Hz. This enables:
-- Real-time status in the operator HUD
-- Battery threshold alerts triggering automatic RTH
-- Failover detection when heartbeats stop
+```
+Gazebo camera sensor → gz topic
+  → ros_gz_image bridge (single-arg!) → ROS2 sensor_msgs/Image
+  → CameraManager subscribes, converts to JPEG
+  → DetectionManager annotates with bounding boxes (optional)
+  → GET /camera/{drone_id}?raw=true|false → MJPEG StreamingResponse
+  → Browser <img> tag auto-refreshes
+```
 
-## Failover Scenario
-
-If Drone 1 goes offline mid-mission:
-
-1. `FleetManager` detects missing heartbeat (>5s)
-2. `handle_failover(drone_id=1)` is called
-3. Drone 1 status set to `ERROR`, mission assignment cleared
-4. Next available drone (highest battery) absorbs mission `M0001`
-5. `MissionExecutor` re-dispatches remaining waypoints to the backup drone
-
-## NLP Conversation Context (Added Day 5)
-
-The `IntentParser` now maintains a 10-message conversation history. Each operator command and Claude's JSON response are stored in a rolling window. This enables:
-
-- **Follow-up commands**: "search 20m radius" → "within 100m" carries the search context
-- **Corrections**: "no, send drone 2 instead" references the prior command
-- **Incremental refinement**: Build up complex missions through dialogue
-
-The fleet state (drone positions, battery, status) is included with every request so the LLM can center searches on the drone's current GPS position.
-
-## Waypoint Yaw Control (Added Day 5)
-
-During waypoint navigation, the swarm manager computes `atan2(target_y - pos_y, target_x - pos_x)` for each drone and passes it as the yaw setpoint in `TrajectorySetpoint`. This ensures the drone (and its forward-mounted 45-degree camera) always faces the direction of travel.
-
-## Supported Mission Types
-
-| Type | Command Examples | Behavior |
-|------|-----------------|----------|
-| `takeoff` | "all drones take off" | Arms + offboard + climb to altitude |
-| `land` | "drone 1 land" | Per-drone or all-drone landing |
-| `loiter` | "stop", "hover", "hold position" | Clears task, drone holds current position |
-| `area_search` | "search 20m radius" | Lawnmower/boustrophedon sweep pattern |
-| `perimeter_patrol` | "patrol the village" | Divided perimeter segments |
-| `formation_flight` | "form a triangle" | Computed formation positions |
-| `point_inspection` | "inspect the warehouse" | Orbital path around target |
-| `return_to_home` | "RTH", "come home" | Return and land at origin |
-| `scene_analysis` | "what do you see?" | Claude Vision camera analysis |
-| `set_heading` | "yaw to 180", "face north" | Rotate to specific heading |
-| `precision_land` | "land on the blue marker" | PID visual servoing to colored marker |
+Camera topic discovery uses `t.endswith("imager/image")` to filter raw image topics only (not theora/compressed variants).

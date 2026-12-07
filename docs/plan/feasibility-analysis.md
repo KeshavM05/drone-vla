@@ -8,6 +8,8 @@ tags:
 ---
 # Feasibility Analysis: 3x DIY ArduPilot Drones
 
+> **Historical document (Nov 18).** Written before the ArduPilot → PX4 pivot on Day 1. Hardware analysis is still relevant for physical drone procurement but the ArduPilot-specific details are outdated. See [Hardware Recommendations](./hardware-recommendations.md) for current hardware plans.
+
 This document answers one question: **is spending ~$545 on three DIY ArduPilot drones the right call for a student building a voice-commanded swarm demo?**
 
 Parent: [Hardware Recommendations](./hardware-recommendations.md) | [Master Plan](./master-plan.md)

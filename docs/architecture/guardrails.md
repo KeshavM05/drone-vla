@@ -28,7 +28,7 @@ This document defines every safety system that must exist before flying real har
 
 ### 1. Geofencing
 
-**Status:** Not built yet
+**Status:** Not built yet. Visual servoing for precision landing exists but geofencing does not.
 
 Before any real flight, the system must enforce a geographic boundary:
 
@@ -62,7 +62,7 @@ Before any real flight, the system must enforce a geographic boundary:
 
 ### 4. Emergency Stop / Kill Switch
 
-**Status:** Not built yet
+**Status:** Partially built. Command Center has log/alert infrastructure but no dedicated emergency stop button yet.
 
 - **Software kill**: Command center red button sends `VEHICLE_CMD_COMPONENT_ARM_DISARM` (disarm) to all drones. Motors cut immediately. Drones fall.
 - **Hardware kill**: RC transmitter kill switch (channel 5 or 6). Independent of software — works even if laptop crashes.
@@ -75,7 +75,7 @@ Before any real flight, the system must enforce a geographic boundary:
 
 ### 5. Command Validation
 
-**Status:** Partially built (NLP outputs structured commands, no validation layer yet)
+**Status:** Partially built. NLP outputs structured Pydantic-validated commands. Drone count checks and mission conflict detection exist in FleetManager. No altitude/distance/speed validation layer yet.
 
 Before any parsed command executes:
 
@@ -122,7 +122,7 @@ The system must block arming until all checks pass:
 | Max altitude | 100m | 30m | 50m |
 | Max speed | 20 m/s | 5 m/s | 10 m/s |
 | Max range | Unlimited | 100m | 200m |
-| Max drones | 5 | 1 (then 3) | 3 |
+| Max drones | 2 (default) | 1 (then 2) | 3 |
 | Min battery for mission | 20% | 50% | 30% |
 | CA altitude layer | 5m | 8m | 8m |
 | CA critical distance | 5m | 8m | 8m |

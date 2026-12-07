@@ -1,6 +1,6 @@
 ---
 title: Mission Schemas
-description: Pydantic models defining the structured contract between the LLM intent parser and the swarm orchestrator
+description: "Pydantic v2 models: 13 mission types defining the contract between intent parser and swarm orchestrator"
 tags:
   - api
   - schemas
@@ -8,123 +8,113 @@ tags:
 ---
 # Mission Schemas
 
-All mission data flows through Pydantic v2 models defined in `drone_vla/nlp/schemas.py`. These models are the structured contract between the [intent parser](./fleet-manager.md) and the [swarm orchestrator](../architecture/system-overview.md).
+`drone_vla/nlp/schemas.py`
 
-## Core Models
+Pydantic v2 models defining the structured contract between the LLM intent parser and the swarm orchestrator. The IntentParser outputs a `ParsedIntent` containing one or more `MissionCommand` objects.
 
-### MissionCommand
+## MissionType (13 types)
 
-The top-level command produced by the intent parser for a single mission.
+| Type | Enum Value | Example Command | Handler |
+|------|-----------|----------------|--------|
+| AREA_SEARCH | `area_search` | "search the area north of here" | MissionExecutor → PathPlanner |
+| PERIMETER_PATROL | `perimeter_patrol` | "patrol the perimeter" | MissionExecutor → PathPlanner |
+| FORMATION_FLIGHT | `formation_flight` | "fly triangle formation" | MissionExecutor → PathPlanner |
+| POINT_INSPECTION | `point_inspection` | "orbit that building" | MissionExecutor → PathPlanner |
+| RELAY_STATION | `relay_station` | "drone 3 relay at 50m" | MissionExecutor |
+| RETURN_TO_HOME | `return_to_home` | "return to home" | Direct → SwarmManager |
+| TAKEOFF | `takeoff` | "all drones take off" | Direct → SwarmManager |
+| LAND | `land` | "drone 1 land" | Direct → SwarmManager |
+| LOITER | `loiter` | "hold position at 30m" | Direct → SwarmManager |
+| SCENE_ANALYSIS | `scene_analysis` | "what do you see?" | Direct → VisionAnalyzer |
+| SET_HEADING | `set_heading` | "drone 1 face north" | Direct → SwarmManager |
+| PRECISION_LAND | `precision_land` | "land on the blue marker" | Direct → VisualServo |
+| GOTO | `goto` | "go to altitude 25m" | Direct → SwarmManager |
 
-| Field | Type | Description |
-|-------|------|-------------|
-| `mission_type` | `MissionType` | One of 8 mission types (see below) |
-| `assignment` | `DroneAssignment` | Which drones to use (specific IDs or auto-assign) |
-| `altitude_agl_m` | `float` (1–500) | Altitude in meters above ground |
-| `speed_ms` | `float` (0.5–30) | Speed in meters/second |
-| `formation_type` | `FormationType` | Formation shape (for formation_flight) |
-| `sensor_mode` | `SensorMode` | Camera/sensor configuration |
-| `target_classes` | `list[str]` | Object types to detect (e.g., `["person", "heat_signature"]`) |
-| `contingency` | `ContingencyAction` | What to do on failure (default: `auto_rth`) |
-| `raw_intent` | `str` | Original spoken command for audit trail |
+## MissionCommand
 
-### ParsedIntent
+Top-level structured command produced by the intent parser:
 
-Wrapper returned by the intent parser containing one or more commands from a single utterance.
+```python
+class MissionCommand(BaseModel):
+    mission_type: MissionType
+    assignment: DroneAssignment  # drone_ids + optional group_name
 
-| Field | Type | Description |
-|-------|------|-------------|
-| `commands` | `list[MissionCommand]` | Extracted commands |
-| `confidence` | `float` (0–1) | Parser confidence score |
-| `clarification_needed` | `str \| None` | Question for the operator if ambiguous |
+    # Geographic targets
+    search_polygon: list[GeoPoint] | None      # For area_search
+    perimeter_polygon: list[GeoPoint] | None   # For perimeter_patrol
+    center_point: GeoPoint | None              # For orbit, formation, goto
+    target_point: GeoPoint | None              # For goto waypoint
+    station_points: list[GeoPoint] | None      # For relay_station
 
-## Enums
+    # Flight parameters
+    altitude_agl_m: float | None   # ge=0.0, le=500 (0.0 valid for land)
+    speed_ms: float | None         # ge=0.0, le=30.0
+    heading_deg: float | None      # ge=0.0, le=360.0
 
-### MissionType
+    # Formation
+    formation_type: FormationType | None  # line, triangle, diamond, circle, v_shape, grid
+    spacing_m: float | None               # ge=1.0, le=100.0
 
-| Value | Description |
-|-------|-------------|
-| `area_search` | Sweep a polygon area with coordinated search patterns |
-| `perimeter_patrol` | Continuous patrol around a perimeter |
-| `formation_flight` | Fly in a specified formation shape |
-| `point_inspection` | Inspect a point of interest from multiple angles |
-| `relay_station` | Position drones as communication relay nodes |
-| `return_to_home` | Command drones to return to launch positions |
-| `takeoff` | Arm and take off to specified altitude |
-| `land` | Land at current position |
-| `loiter` | Hold current position |
-| `scene_analysis` | Claude Vision camera analysis |
-| `set_heading` | Rotate drone to specific heading |
-| `precision_land` | Vision-guided landing on colored marker |
+    # Orbit
+    orbit_radius_m: float | None   # ge=0.0, le=500.0
+    direction: str | None          # "clockwise" or "counterclockwise"
 
-### FormationType
+    # Sensor / detection
+    sensor_mode: SensorMode | None       # rgb, thermal, etc.
+    target_classes: list[str] | None     # YOLO classes to detect
+    target_color: str | None             # For precision_land: blue, orange, red, yellow
+    overlap_pct: float | None            # Search coverage overlap
 
-`line` \| `triangle` \| `diamond` \| `circle` \| `v_shape` \| `grid`
+    # Timing
+    duration_s: float | None
+    contingency: ContingencyAction = AUTO_RTH
 
-### SensorMode
-
-`rgb` \| `thermal` \| `thermal_rgb_fused` \| `multispectral`
-
-### ContingencyAction
-
-`auto_rth` \| `loiter_in_place` \| `land_immediately` \| `continue_mission`
-
-## JSON Example
-
-A typical parsed output from the operator saying "Swarm Alpha, search the northern field for lost hikers at 40 meters":
-
-```json
-{
-  "commands": [{
-    "mission_type": "area_search",
-    "assignment": {"drone_ids": [], "group_name": "Alpha"},
-    "search_polygon": [
-      {"lat": 47.398, "lon": 8.545},
-      {"lat": 47.399, "lon": 8.545},
-      {"lat": 47.399, "lon": 8.547},
-      {"lat": 47.398, "lon": 8.547}
-    ],
-    "altitude_agl_m": 40.0,
-    "sensor_mode": "thermal_rgb_fused",
-    "target_classes": ["person", "heat_signature"],
-    "contingency": "auto_rth",
-    "raw_intent": "Swarm Alpha, search the northern field..."
-  }],
-  "confidence": 0.94,
-  "clarification_needed": null
-}
+    raw_intent: str  # Original NL command for audit trail
 ```
 
-## Updates (Day 5)
+## ParsedIntent
 
-### New Mission Type: `loiter`
+Wrapper returned by the intent parser:
 
-Added `MissionType.LOITER` for "stop", "hover", "hold position" commands. Clears the drone's current task so it maintains its current position via offboard trajectory setpoints.
+```python
+class ParsedIntent(BaseModel):
+    commands: list[MissionCommand]        # One or more commands from a single utterance
+    confidence: float                     # 0.0 to 1.0
+    clarification_needed: str | None      # If set, ask operator to clarify
+```
 
-### Path Planner Rewrite
+Multi-command example: "drones 1 and 2 formation, drone 3 orbit" produces 2 MissionCommand objects in one ParsedIntent.
 
-Replaced Voronoi decomposition + arc sweeps with a clean **boustrophedon (lawnmower) sweep** pattern:
+## Supporting Types
 
-- Lane width in **meters** (15m default) instead of degrees
-- Multi-drone: polygon split into horizontal strips (1 per drone)
-- Removed `scipy.spatial.Voronoi` dependency for search planning
-- Search centered on drone's current GPS when no location specified
+### DroneAssignment
+```python
+class DroneAssignment(BaseModel):
+    drone_ids: list[int] = []       # Empty = auto-assign
+    group_name: str | None = None   # Named group: "Alpha", "Swarm 1"
+```
 
-### speed_ms Validation
+### GeoPoint
+```python
+class GeoPoint(BaseModel):
+    lat: float   # Decimal degrees
+    lon: float   # Decimal degrees
+```
 
-Minimum changed from `0.5` to `0.0` to support loiter (zero speed).
+### FormationType
+`line`, `triangle`, `diamond`, `circle`, `v_shape`, `grid`
 
-## Updates (Day 7)
+### SensorMode
+`rgb`, `thermal`, `thermal_rgb_fused`, `multispectral`
 
-### New Mission Types
+### ContingencyAction
+`auto_rth`, `loiter_in_place`, `land_immediately`, `continue_mission`
 
-- **`scene_analysis`** — Triggers Claude Vision to analyze a drone's camera frame. Returns a text description of what the camera sees.
-- **`set_heading`** — Rotates a drone to a specific compass heading (0=N, 90=E, 180=S, 270=W). Uses `heading_deg` field. Heading persists via `_hold_yaw` dict in SwarmManager.
-- **`precision_land`** — Vision-guided precision landing on a colored marker. Uses PID visual servoing to center over the marker and descend. Uses `target_color` field.
+## NLP System Prompt
 
-### New Fields
-
-| Field | Type | Description |
-|-------|------|-------------|
-| `heading_deg` | `float` (0–360) | Target heading for `set_heading` |
-| `target_color` | `str` | Marker color for `precision_land` (blue, orange, red, yellow) |
+The IntentParser's system prompt (`intent_parser.py:SYSTEM_PROMPT`) includes:
+- SAR village GPS coordinates and landmark descriptions
+- Coordinate conversion helpers (1m north ≈ +0.000009° lat)
+- All 13 mission type definitions with field requirements
+- Rules for handling ambiguous or multi-step commands
+- 10-message conversation history for follow-up context

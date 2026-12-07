@@ -1,86 +1,162 @@
 ---
 title: Getting Started
-description: Environment setup, dependency installation, and running your first simulation
+description: Environment setup, dependency installation, and running your first 2-drone simulation with the Command Center
 tags:
   - guide
   - setup
 ---
 # Getting Started
 
+Set up the AegisSwarm development environment and run your first simulation.
+
 ## Prerequisites
 
-- **Python 3.10+** with pip
-- **PX4 v1.16** built from source (see [PX4 SITL Setup](./px4-sitl-setup.md))
-- **Node.js 24+** (for OpenKnowledge docs — use `fnm use 24`)
-- **AWS credentials** configured for Bedrock access (`aws configure` or env vars)
-- **Microphone** (optional — text mode works without one)
+- Ubuntu 22.04 (native or WSL2)
+- Python 3.10+
+- ROS2 Humble
+- PX4 v1.16 (built from source at `~/PX4-Autopilot`)
+- Gazebo Harmonic
+- Node.js 24+ (for OpenKnowledge docs: `fnm use 24`)
+- AWS credentials with Bedrock access (for NLP commands)
 
-## Quick Start
-
-### 1. Clone and install
-
-```bash
-git clone <repo-url>
-cd drone-vla
-pip install -e ".[dev]"
-```
-
-### 2. Configure AWS Bedrock
-
-Copy the environment template and fill in your AWS credentials:
+## Clone and Install
 
 ```bash
-cp .env.example .env
-# Edit .env with your AWS_REGION, AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY
+git clone git@github.com:KeshavM05/drone-vla.git ~/drone-vla
+cd ~/drone-vla
+pip install -e .
 ```
 
-Or use an AWS profile:
-```bash
-export AWS_PROFILE=your-profile
-```
+## Set Up Drone Models and Worlds
 
-### 3. Start PX4 SITL simulation
-
-See [PX4 SITL Setup](./px4-sitl-setup.md) for detailed instructions.
-
-**Quick Docker start:**
-```bash
-docker compose up
-```
-
-### 4. Run in text mode (no mic needed)
+The repo includes custom Gazebo drone models (`x500_mono_cam_45` for 45° scout, `x500_mono_cam_down` for nadir lander) and custom worlds. These need to be symlinked into PX4:
 
 ```bash
-drone-vla --text
+bash ~/drone-vla/scripts/setup_px4_models.sh
 ```
 
-You should see:
-```
-Connecting to 3 PX4 SITL instances...
-All drones connected. Text mode ready.
-Type commands (Ctrl+C to exit):
+This creates symlinks from `models/` and `worlds/` into `~/PX4-Autopilot/Tools/simulation/gz/models/` and `~/PX4-Autopilot/Tools/simulation/gz/worlds/`.
 
-> take off all drones to 20 meters
-  -> takeoff (drones=[], conf=0.95)
-  Mission M0001 started: drones [1, 2, 3]
-```
+## ROS2 Workspace
 
-### 5. Run with voice input
+The `ros2_ws/` directory contains `px4_msgs` source. Build it once:
 
 ```bash
-drone-vla
+cd ~/drone-vla/ros2_ws
+colcon build
+source install/local_setup.bash
 ```
 
-Speak into your microphone. The system transcribes your speech, parses intent via Claude, and dispatches commands to the simulated drones.
+Note: `px4_msgs` is also available from `~/ros_workspace_2025/perception_ws/install/` if sourced in `.bashrc`.
 
-## Running Tests
+## Camera Bridge Packages
+
+You need the Gazebo Harmonic version of the image bridge (NOT the default Fortress version):
 
 ```bash
-pytest
+sudo apt install ros-humble-ros-gzharmonic-image ros-humble-ros-gzharmonic-bridge
 ```
 
-Tests cover [mission schemas](../api/mission-schemas.md), path planning algorithms, and fleet manager allocation/failover logic. No SITL or AWS credentials needed for tests.
+The default `ros-humble-ros-gz-image` package silently forwards zero frames with Gazebo Harmonic.
+
+## First Run
+
+### 1. Check disk space
+
+```bash
+df -h /
+```
+
+Do NOT start PX4 if less than 5 GB free. See [Disk Management](./disk-management.md).
+
+### 2. Start the PX4 swarm
+
+In terminal 1:
+
+```bash
+bash ~/drone-vla/scripts/start_px4_swarm.sh
+```
+
+This launches:
+- Gazebo Harmonic with the SAR village world
+- 2 PX4 SITL instances (drone 1 = 45° scout camera, drone 2 = nadir lander camera)
+- MicroXRCE-DDS Agent for ROS2 communication
+- ros_gz_image bridges for each camera
+
+Wait for all drones to report "Ready for takeoff" in the terminal.
+
+### 3. Start the Command Center
+
+In terminal 2:
+
+```bash
+python3 ~/drone-vla/scripts/start_command_center.py --live --drones 2
+```
+
+Open `http://localhost:8080` in your browser.
+
+### 4. Issue commands
+
+Type in the NL command console:
+- "all drones take off to 20 meters"
+- "fly triangle formation"
+- "drone 1 search the area north of here"
+- "land all drones"
+
+Watch the drones execute in Gazebo.
+
+### 5. Clean up when done
+
+Always kill PX4 processes when done to stop disk-eating flight logs:
+
+```bash
+pkill -f "px4.*-i [0-9]"; pkill -f "gz sim"; pkill -f MicroXRCEAgent
+```
+
+Or use the cleanup script:
+
+```bash
+bash ~/drone-vla/scripts/cleanup_disk.sh
+```
+
+## EC2 GPU Instance
+
+For better performance (especially with 2 cameras), use the EC2 g5.4xlarge instance. See the [EC2 Remote Sim Guide](../../guides/ec2-remote-sim.md) for setup and launch instructions.
 
 ## Project Structure
 
-See [System Overview](../architecture/system-overview.md) for the full 4-tier architecture breakdown.
+```
+drone_vla/
+  web/          — Command Center (FastAPI + WebSocket dashboard)
+  nlp/          — Intent parsing (Claude Bedrock)
+  orchestrator/ — Fleet manager, path planner, mission executor
+  flight/       — PX4 drone controller, collision avoidance
+  cv/           — YOLO detection, scout coordination, visual servoing
+  stt/          — Speech-to-text (faster-whisper, not yet integrated)
+scripts/        — Launchers and test scripts
+models/         — Custom Gazebo drone models
+worlds/         — Custom Gazebo worlds
+config/         — YAML config
+```
+
+## Useful Commands
+
+```bash
+# Start swarm (default: 2 drones, sar_village world)
+bash ~/drone-vla/scripts/start_px4_swarm.sh
+
+# Start with baylands world (randomized markers)
+PX4_GZ_WORLD=baylands_sar bash ~/drone-vla/scripts/start_px4_swarm.sh
+
+# Start Command Center
+python3 ~/drone-vla/scripts/start_command_center.py --live --drones 2
+
+# Disable PX4 preflight checks
+python3 ~/drone-vla/scripts/set_px4_params.py
+
+# Clean up disk
+bash ~/drone-vla/scripts/cleanup_disk.sh
+
+# Run tests
+pytest
+```

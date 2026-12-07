@@ -8,7 +8,9 @@ tags:
 ---
 # Phase 1: Simulation MVP
 
-The goal: **type or speak a natural language command, and watch 3+ drones execute it in simulation**.
+> **Status: ACHIEVED (Day 7, Dec 4).** Core goal met: type a natural language command in the Command Center and watch 2 drones execute it in Gazebo. Stack pivoted from ArduPilot/MAVSDK to PX4/ROS2 on Day 1. Voice input works via browser Web Speech API (Whisper backend not yet integrated). EC2 GPU sim also working.
+
+The goal: **type or speak a natural language command, and watch drones execute it in simulation**.
 
 ## Timeline
 
@@ -52,6 +54,6 @@ The full code scaffold is complete:
 - Intent parser with Claude Bedrock integration
 - MAVSDK flight bridge for ArduPilot
 - ROS2 node wrappers
-- [Docker compose](../guides/ardupilot-sitl-setup.md) for 3x SITL + Gazebo
+- [Docker compose](../guides/px4-sitl-setup.md) for 3x SITL + Gazebo
 
 This represents ~30–40% of the total work. The remaining effort is integration, testing against live SITL, and tuning.

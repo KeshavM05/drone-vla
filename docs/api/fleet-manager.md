@@ -8,55 +8,79 @@ tags:
 ---
 # Fleet Manager API
 
-The `FleetManager` class (`drone_vla/orchestrator/fleet_manager.py`) is the central registry for all drones in the swarm. It tracks state, allocates drones to missions, and handles automatic failover.
+`drone_vla/orchestrator/fleet_manager.py`
+
+Tracks drone state, allocates drones to missions, syncs telemetry from SwarmManager, and handles failover.
+
+## DroneStatus
+
+```python
+class DroneStatus(Enum):
+    IDLE = "idle"
+    ARMED = "armed"
+    IN_MISSION = "in_mission"
+    RETURNING = "returning"
+    LANDED = "landed"
+    OFFLINE = "offline"
+    ERROR = "error"
+```
+
+Note: These are FleetManager-level states, separate from SwarmManager's `SwarmState` (PREFLIGHT/ARMING/ARMED/IN_FLIGHT/LANDING/LANDED). FleetManager tracks per-drone mission assignment; SwarmManager tracks flight state.
 
 ## DroneState
 
-Each registered drone has a `DroneState` dataclass:
+Dataclass holding per-drone state:
 
 | Field | Type | Description |
-|-------|------|-------------|
-| `drone_id` | `int` | 1-based unique identifier |
-| `status` | `DroneStatus` | Current state (see enum below) |
-| `lat`, `lon`, `alt_m` | `float` | GPS position |
-| `heading_deg` | `float` | Current heading |
-| `battery_pct` | `float` | Battery percentage (0–100) |
-| `current_mission_id` | `str \| None` | Active mission ID |
-| `sensor_payload` | `str` | Sensor type (rgb, thermal, etc.) |
-| `last_heartbeat` | `float` | Unix timestamp of last telemetry |
+|-------|------|------------|
+| `drone_id` | int | 1-based drone ID |
+| `status` | DroneStatus | Current mission status |
+| `lat`, `lon`, `alt` | float | GPS position |
+| `heading` | float | Heading in degrees |
+| `battery_pct` | float | Battery percentage |
+| `speed_mps` | float | Ground speed m/s |
+| `mission_id` | str/None | Active mission ID |
+| `sensor_payload` | str/None | Camera type |
 
-### DroneStatus
+**Properties:**
+- `is_available` — True if status is IDLE, ARMED, or LANDED
+- `is_healthy` — True if last heartbeat < 5 seconds ago
 
-`idle` \| `armed` \| `in_mission` \| `returning` \| `landed` \| `offline` \| `error`
+## FleetManager Methods
 
-## Key Methods
+### `register_drone(drone_id, **kwargs)`
+Add a drone to the fleet. Called during initialization.
 
-### `allocate_drones(command: MissionCommand) -> list[DroneState]`
+### `update_telemetry(drone_id, **kwargs)`
+Update a drone's position, battery, speed, heading. Called by `SwarmBridge.sync_fleet_telemetry()` every tick.
 
-Allocates drones to a [mission command](./mission-schemas.md). If the command specifies drone IDs, those are used (filtering out unavailable ones). Otherwise, auto-selects by highest battery percentage.
+### `allocate_drones(command: MissionCommand) → list[int]`
+Allocate drones for a mission:
+- If `command.drone_ids` is set: use those specific drones
+- If `"all"` assignment: use all available drones
+- Otherwise: auto-select based on mission type defaults
 
-**Auto-allocation counts by mission type:**
-- `area_search`: 3 drones
-- `perimeter_patrol`: 2 drones
-- `formation_flight`: 3 drones
-- `point_inspection`: 1 drone
-- `relay_station`: 1 per station point
+Default allocations:
+- AREA_SEARCH: 2 drones (was 3, now matches default swarm size)
+- FORMATION_FLIGHT: 2 drones
+- PERIMETER_PATROL: 2 drones
+- POINT_INSPECTION: 1 drone
+- Other: 1 drone
 
-### `handle_failover(failed_drone_id: int) -> DroneState | None`
+### `release_drones(drone_ids)`
+Release drones back to IDLE after mission completion.
 
-When a drone fails mid-mission:
-1. Sets failed drone status to `ERROR`
-2. Clears its mission assignment
-3. Finds the next available drone with sufficient battery
-4. Assigns the backup to the failed drone's mission
-5. Returns the backup drone, or `None` if no backup available
+### `handle_failover(failed_drone_id) → int|None`
+If a drone goes offline mid-mission, find an available backup drone and reassign the mission.
 
-Failover can be disabled via `fleet.failover_enabled: false` in config.
+### `check_battery_warnings() → list[DroneState]`
+Return drones that are in-mission with battery below `min_battery_pct` (default 20%).
 
-### `check_battery_warnings() -> list[DroneState]`
+### `get_fleet_state_summary() → dict`
+JSON-serializable fleet state for NLP context. Included in every Claude parse request so the LLM knows what drones are available.
 
-Returns all drones currently in-mission with battery below `min_battery_pct` (default 20%). The main loop uses this to trigger automatic RTH.
+## Integration with SwarmManager
 
-### `get_fleet_state_summary() -> dict`
+Telemetry flows: `SwarmManager.get_telemetry()` → `SwarmBridge.sync_fleet_telemetry()` → `FleetManager.update_telemetry()`. This runs every WebSocket tick (2Hz).
 
-Returns a JSON-serializable snapshot of the fleet, passed to the LLM as context so it can make allocation-aware parsing decisions.
+Mission commands flow: `MissionExecutor.execute_command()` → `FleetManager.allocate_drones()` → `PathPlanner` → `SwarmManager.assign_gps_waypoints()`.
