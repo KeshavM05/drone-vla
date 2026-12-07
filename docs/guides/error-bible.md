@@ -490,7 +490,7 @@ New schema fields: `relative_direction`, `relative_distance_m`, `face_target`, `
 
 **Workaround:** None currently — servo aborts and lander goes to GPS waypoint without precision landing.
 
-**Fix needed:** Delay visual servo activation until lander is within approach altitude (~8m AGL) and near the marker GPS. The `_dispatch_lander()` function should set a waypoint with approach altitude first, then activate servo on arrival.
+**Fix (commit `9f9968a`):** Added `_pending_servos` dict in `SwarmManager`. `_dispatch_lander()` now sends lander to marker GPS at 8m AGL instead of 15m, and stores the target color in `_pending_servos`. When lander completes the approach waypoint, `_handle_in_flight()` checks the dict and activates visual servo only then. Lander descends to 8m with GPS guidance first, then visual servo takes over for final precision landing.
 
 ---
 
@@ -511,6 +511,26 @@ New schema fields: `relative_direction`, `relative_distance_m`, `face_target`, `
 **Root cause:** Gazebo GUI (`gz sim -g`) consumes 148% CPU + GPU, starving the physics server. PX4 spins at 109% CPU each waiting for Gazebo sensor data, causing CPU starvation loop.
 
 **Fix:** Use `HEADLESS=1` when starting PX4 on local machine (suppresses GUI). Or kill the GUI process manually: `kill $(pgrep -f 'gz sim -g')`. Headless mode makes simulation converge in ~30s instead of never.
+
+---
+
+### Baylands Generator SameFileError When Symlinked (Day 10)
+
+**Symptom:** `start_px4_swarm.sh` fails with `SameFileError` when launching with `PX4_GZ_WORLD=baylands_sar`.
+
+**Root cause:** `setup_px4_models.sh` symlinks `~/PX4-Autopilot/.../worlds/baylands_sar.sdf` -> `~/drone-vla/worlds/baylands_sar.sdf`. The generator script then tries `shutil.copy2(OUT_PATH, px4_copy)` where both paths resolve to the same file. The original fix used `os.path.realpath()` comparison, but `OUT_PATH` was relative (`worlds/baylands_sar.sdf`), so `realpath()` resolved differently depending on CWD.
+
+**Fix (commit `1d19b23`):** Replaced `os.path.realpath()` comparison with `os.path.samefile()`, which compares inodes regardless of path representation. Falls back to `shutil.copy2()` via `OSError` catch when `px4_copy` doesn't exist yet (first run).
+
+---
+
+### Baylands Generator Re-enables WindEffects Plugin (Day 10)
+
+**Symptom:** After regenerating baylands_sar.sdf, the WindEffects plugin reappears in the SDF despite being manually commented out.
+
+**Root cause:** The HEADER template string in `generate_baylands_sar.py` still had the WindEffects plugin uncommented. Manual edits to the generated SDF get overwritten on regeneration.
+
+**Fix (commit `1d19b23`):** Commented out WindEffects in the generator HEADER template to match the SDF fix.
 
 ---
 
