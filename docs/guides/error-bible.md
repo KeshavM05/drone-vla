@@ -564,6 +564,26 @@ New schema fields: `relative_direction`, `relative_distance_m`, `face_target`, `
 
 ---
 
+### Visual Servo Descent Too Slow — Target Resets Each Tick (Day 10)
+
+**Symptom:** Visual servo activates at 8m, centering error is low (0-4px), `desc=yes` logged every tick, but actual descent is 0.047 m/s instead of 0.5 m/s. Precision landing times out at ~4.8m after 120s.
+
+**Root cause:** `target_z = drone_pos.z + DESCENT_RATE * dt` sets the descent target relative to the CURRENT position each tick. With `dt≈0.1s` and `DESCENT_RATE=0.5`, the target is only 0.05m below current position. PX4 never builds descent velocity because the target barely moves ahead.
+
+**Fix (commit `468811c`):** Accumulate the descent target with `self._descent_z` state variable. On first centered tick, anchor `_descent_z = drone_pos.z`, then increment `_descent_z += DESCENT_RATE * dt` each tick. Reset `_descent_z = None` when not centered so it re-anchors on drift. Also increased `DESCENT_RATE` from 0.5 to 1.5 m/s. Result: 9.6m→1.4m descent in ~7 seconds with 0-22px error.
+
+---
+
+### Local Detection Dropout at ~7.5m — Morphological Erosion (Day 10)
+
+**Symptom:** Orange/blue marker detection works from 25m down to ~7.5m, then suddenly drops to zero detections. Marker is well-centered (15px error) and marker area should be ~1017px² at 7.5m (well above MIN_MARKER_AREA=150).
+
+**Root cause:** At ~7.5m altitude on local headless Gazebo (CPU rendering), the white H letter on the helipad creates narrow gaps (~3px) in the orange/blue HSV mask. The morphological OPEN operation (5x5 ellipse kernel) erodes these thin fragments away, killing all orange/blue pixels. This does NOT happen on EC2 GPU Gazebo where rendering produces cleaner edges.
+
+**Fix (commit `468811c`):** Add morphological CLOSE (7x7 ellipse kernel) BEFORE the existing OPEN. CLOSE bridges the narrow gaps first, then OPEN removes noise as before. The CLOSE is a no-op when detection already works (EC2 GPU), so it's safe everywhere.
+
+---
+
 ## Quick Reference: Diagnostic Order
 
 When something's broken, check in this order:

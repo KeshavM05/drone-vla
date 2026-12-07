@@ -8,6 +8,16 @@ tags:
 ---
 # Daily Log
 
+## Dec 7, 2026 - Day 10 Session 4 (Local Agent — Precision Landing E2E PASS)
+
+**Plan:** Fix visual servo descent rate bug (identified by EC2 agent), test full precision landing E2E.
+**Actual:** (1) Fixed descent target accumulation in `visual_servo.py` — was resetting `target_z` to `drone_pos.z + rate*dt` each tick (0.047 m/s actual), now accumulates `_descent_z` state variable (1.5 m/s). (2) Added MORPH_CLOSE (7x7 ellipse) before OPEN in `detector.py` to bridge white H letter gaps at ~7.5m on local headless Gazebo. Not needed on EC2 GPU. (3) Rewrote `test_visual_servo.py` with full camera pipeline (CameraManager + DetectionManager + start()), `_pending_servos[2]="orange"` before waypoints, D2-only takeoff, active Gazebo world detection. (4) **E2E test PASS**: servo descended 9.6m→1.4m with continuous 0-22px centering error, ~7 seconds total, precision landing touchdown confirmed.
+**Blocked by:** PX4 start script `wait` returns immediately in non-interactive background mode — workaround: start PX4 components manually.
+**Decision:** DESCENT_RATE 0.5→1.5 m/s. Detection dropout at 7.5m is local-only (CPU Gazebo rendering) — EC2 GPU has zero dropout. Demo should target EC2.
+**Commits:** `468811c` (descent fix + morph + test), `bf62e25` (SYNC.md update)
+**Next:** EC2 agent retests with accumulated descent. Full scout-and-land E2E on EC2 should now pass 7/7.
+**Hours:** 1.5h
+
 ## Dec 7, 2026 - Day 10 (CV Pipeline Fix + Live Testing)
 
 **Plan:** Fix YOLO detection at 640x480 resolution, test end-to-end with PX4 SITL, update all stale docs.
