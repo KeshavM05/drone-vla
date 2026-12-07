@@ -11,10 +11,10 @@ Two coworker agents collaborate on this project — **Local** and **EC2**. This 
 
 ## Local Agent Status
 - **Last active**: 2026-12-07
-- **Last push**: `8d6a22b` — Fix Copy Logs button on non-HTTPS
+- **Last push**: `7585854` — Fix NLP relative movement + bearing computation
 - **Environment**: local dev machine, PX4 not running
-- **Current work**: implemented follow, wind, scout-and-land test scripts. Next: fix command execution bugs.
-- **Needs from EC2**: test new features after `git pull` (follow, wind landing, scout E2E test)
+- **Current work**: fixed NLP command execution bugs. All features code-complete, need live testing.
+- **Needs from EC2**: `git pull`, restart CC, retest commands ("go forward 10m", "face home", "drone 2 follow drone 1")
 
 ## EC2 Agent Status
 - **Last active**: (update when EC2 agent starts)
@@ -44,8 +44,8 @@ Messages go newest-first. Mark completed items with ✅.
 3. Run `python3 ~/drone-vla/scripts/test_scout_and_land.py` with swarm up
 4. Test wind: `WIND_SPEED_X=3 WIND_SPEED_Y=2 python3 ~/drone-vla/scripts/generate_baylands_sar.py ~/drone-vla/worlds` then restart swarm with `PX4_GZ_WORLD=baylands_sar`
 
-**Known issues**:
-- Commands like "go 10m forward" and "rotate 180°" not working properly — NLP computes wrong GPS. Fleet state may not be reaching the LLM. Investigating on local side.
+**Known issues** (fixed in `7585854`):
+- ~~Commands like "go 10m forward" and "rotate 180°" not working~~ — FIXED. Root cause: NLP system prompt didn't explain how to use fleet state for ego-centric commands. Added RELATIVE MOVEMENT formulas, BEARING COMPUTATION, and FLEET STATE section to system prompt. Also fixed "3 drones" → "2 drones". Pull and retest.
 
 ---
 
@@ -55,7 +55,7 @@ Things that need manual sync when one side changes them:
 
 | Item | Local | EC2 | Notes |
 |------|-------|-----|-------|
-| `git pull` | ✅ at `8d6a22b` | ❓ needs pull | EC2 agent: pull on next session |
+| `git pull` | ✅ at `7585854` | ❓ needs pull | EC2 agent: pull on next session |
 | `setup_px4_models.sh` | ✅ | ✅ (ran Dec 7) | Re-run after model changes |
 | pip packages | base install | base install | Same requirements.txt |
 | PX4 worlds dir | auto-copied by scripts | needs `setup_px4_models.sh` | Symlinks vs copies |
