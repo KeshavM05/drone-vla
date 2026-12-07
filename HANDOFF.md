@@ -139,6 +139,8 @@ docs/plan/current-status.md        — Living status snapshot
 
 - DO NOT REPEAT: Storing scripts in `/tmp/` on EC2. `/tmp` is wiped on reboot. `launch_v3.sh` was lost this way on Dec 7. All scripts must live in the repo under `scripts/`.
 
+- DO NOT REPEAT: Using `set -euo pipefail` in scripts that source ROS2 `setup.bash`. ROS2 Humble's setup.bash uses `AMENT_TRACE_SETUP_FILES` without declaring it, which crashes under `-u` (nounset). Wrap ROS2 sourcing with `set +u` / `set -u`.
+
 ## 6. Next step
 
 **DONE:**
