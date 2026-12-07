@@ -9,7 +9,7 @@ NUM_DRONES=${1:-2}
 # Default model for all drones (overridden by DRONE_MODELS below)
 PX4_MODEL=${2:-gz_x500_mono_cam_45}
 # Gazebo world: sar_village (buildings + targets), default, baylands, etc.
-PX4_GZ_WORLD=${PX4_GZ_WORLD:-sar_village}
+PX4_GZ_WORLD=${PX4_GZ_WORLD:-baylands_sar}
 # Per-drone models: drone 1 = 45° scout, drone 2 = down-facing lander
 # Format: "model1,model2,model3" — falls back to PX4_MODEL if not set
 DRONE_MODELS=${DRONE_MODELS:-"gz_x500_mono_cam_45,gz_x500_mono_cam_down"}
@@ -36,7 +36,7 @@ pkill -f "ros_gz_image" 2>/dev/null || true
 pkill -f MicroXRCEAgent 2>/dev/null || true
 sleep 2
 pkill -9 -f "gz" 2>/dev/null || true
-sleep 1
+sleep 3
 
 echo "=== Clearing old PX4 logs + lockfiles ==="
 rm -rf "$PX4_DIR"/build/px4_sitl_default/rootfs/*/log/ \
@@ -116,15 +116,22 @@ python3 "$HOME/drone-vla/scripts/set_px4_params.py" 2>&1 || true
 
 echo ""
 echo "=== Starting camera image bridges ==="
-# Discover Gazebo world name and start ros_gz_image bridges for each drone camera
+# Discover Gazebo camera topics — retry up to 3 times for heavy worlds (baylands)
 GZ_WORLD=$(gz topic -l 2>/dev/null | grep -oP '/world/\K[^/]+' | head -1)
 GZ_WORLD=${GZ_WORLD:-default}
 CAM_COUNT=0
-for CAM_TOPIC in $(gz topic -l 2>/dev/null | grep "imager/image$"); do
-    echo "  Bridge: $CAM_TOPIC"
-    ros2 run ros_gz_image image_bridge "$CAM_TOPIC" > /dev/null 2>&1 &
-    PIDS+=($!)
-    CAM_COUNT=$((CAM_COUNT + 1))
+for ATTEMPT in 1 2 3; do
+    for CAM_TOPIC in $(gz topic -l 2>/dev/null | grep "imager/image$"); do
+        echo "  Bridge: $CAM_TOPIC"
+        ros2 run ros_gz_image image_bridge "$CAM_TOPIC" > /dev/null 2>&1 &
+        PIDS+=($!)
+        CAM_COUNT=$((CAM_COUNT + 1))
+    done
+    if [ "$CAM_COUNT" -gt 0 ]; then
+        break
+    fi
+    echo "  No camera topics yet (attempt $ATTEMPT/3), waiting 10s..."
+    sleep 10
 done
 if [ "$CAM_COUNT" -eq 0 ]; then
     echo "  No camera topics found (model may not have camera sensor)"

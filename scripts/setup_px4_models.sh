@@ -26,8 +26,8 @@ for MODEL_DIR in "$DRONE_VLA"/models/*/; do
         echo "  $MODEL_NAME: symlink exists, updating"
         rm "$TARGET"
     elif [ -d "$TARGET" ]; then
-        echo "  $MODEL_NAME: directory exists, skipping (remove manually to use symlink)"
-        continue
+        echo "  $MODEL_NAME: replacing directory with symlink"
+        rm -rf "$TARGET"
     fi
     ln -s "$MODEL_DIR" "$TARGET"
     echo "  $MODEL_NAME: linked"
@@ -42,8 +42,8 @@ for WORLD_FILE in "$DRONE_VLA"/worlds/*.sdf; do
         echo "  $WORLD_NAME: symlink exists, updating"
         rm "$TARGET"
     elif [ -f "$TARGET" ]; then
-        echo "  $WORLD_NAME: file exists, skipping (remove manually to use symlink)"
-        continue
+        echo "  $WORLD_NAME: replacing file with symlink"
+        rm "$TARGET"
     fi
     ln -s "$WORLD_FILE" "$TARGET"
     echo "  $WORLD_NAME: linked"
