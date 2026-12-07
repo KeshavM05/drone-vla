@@ -8,6 +8,24 @@ tags:
 ---
 # Daily Log
 
+## Dec 7, 2026 - Day 10 (CV Pipeline Fix + Live Testing)
+
+**Plan:** Fix YOLO detection at 640x480 resolution, test end-to-end with PX4 SITL, update all stale docs.
+**Actual:** (1) Found and fixed camera resolution mismatch — CameraManager was downscaling Gazebo's native 640x480 to 480x360, costing YOLO detection quality for small objects at altitude. Updated all 5 CV modules (camera.py, detector.py, visual_follow.py, visual_servo.py, scout.py) to native 640x480. (2) Tuned YOLO for altitude detection: explicit `imgsz=640`, confidence lowered from 0.4 to 0.3, `MIN_MARKER_AREA` reduced from 300 to 150px. Fixed config/default.yaml which was overriding the code default. (3) Updated baylands_sar.sdf with improved markers (1m diameter, deeper orange, emissive H glow, half-embedded). (4) Rewrote current-status.md — was 2 days stale, still listed "Object detection" as non-existent. (5) Updated SYNC.md with all Local agent changes and action items for EC2 agent. (6) Added Day 10 daily log.
+**Blocked by:** Local machine (RTX 2060) loads Gazebo slowly — startup takes ~2min vs seconds on EC2 A10G. PX4 swarm startup script times out in background task mode.
+**Decision:** Config values must match code defaults — discovered `config/default.yaml` had `confidence: 0.4` while code had `0.3`. Config takes precedence via `start_command_center.py`. Always check both.
+**Next:** Verify YOLO detection boxes appear on camera feed with live PX4. Test scout-and-land if detection works. EC2 agent needs to pull 5 commits and retest.
+**Hours:** 2h+
+
+### Key commits this session
+- `49429f3` — Fix CV pipeline for 640x480 (5 files)
+- `7452d58` — Lower YOLO confidence to 0.3 in config
+- `2a91b5b` — Update baylands_sar.sdf (improved markers)
+- `c8f7bdc` — Update current-status.md to Day 10
+- `0b80b90` — Update SYNC.md for EC2 agent
+
+---
+
 ## Dec 7, 2026 - Day 9 (NLP Architecture Fix + Multi-Agent + 3 New Features)
 
 **Plan:** Implement scout-and-land E2E test, wind effects for landing, drone following with vision tracking. Fix broken NLP commands. Set up multi-agent coordination.
