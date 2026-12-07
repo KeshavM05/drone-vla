@@ -6,6 +6,7 @@ positions within 30-80m of the spawn origin, ensuring markers are at least
 20m apart from each other and from spawn.
 """
 
+import argparse
 import os
 import random
 import math
@@ -14,6 +15,10 @@ import sys
 
 WORLD_DIR = sys.argv[1] if len(sys.argv) > 1 else "worlds"
 OUT_PATH = f"{WORLD_DIR}/baylands_sar.sdf"
+
+WIND_SPEED_X = float(os.environ.get("WIND_SPEED_X", "0"))
+WIND_SPEED_Y = float(os.environ.get("WIND_SPEED_Y", "0"))
+WIND_SPEED_Z = float(os.environ.get("WIND_SPEED_Z", "0"))
 
 MIN_DIST_FROM_ORIGIN = 30
 MAX_DIST_FROM_ORIGIN = 80
@@ -56,6 +61,9 @@ HEADER = """\
     <gravity>0 0 -9.8</gravity>
     <magnetic_field>6e-06 2.3e-05 -4.2e-05</magnetic_field>
     <atmosphere type='adiabatic'/>
+    <wind>
+      <linear_velocity>{wind_x} {wind_y} {wind_z}</linear_velocity>
+    </wind>
     <scene>
       <ambient>0.8 0.5 1</ambient>
       <grid>false</grid>
@@ -100,6 +108,10 @@ HEADER = """\
       <longitude_deg>-121.998878727967</longitude_deg>
       <elevation>38</elevation>
     </spherical_coordinates>
+
+    <plugin filename="gz-sim-wind-effects-system" name="gz::sim::systems::WindEffects">
+      <force_approximation_scaling_factor>1.0</force_approximation_scaling_factor>
+    </plugin>
 
     <!-- ============ SAR MARKERS (70cm diameter, randomly placed) ============ -->
 """
@@ -184,7 +196,12 @@ def main():
     positions = generate_positions(NUM_ORANGE + NUM_BLUE)
     random.shuffle(positions)
 
-    sdf = HEADER
+    sdf = HEADER.format(wind_x=WIND_SPEED_X, wind_y=WIND_SPEED_Y, wind_z=WIND_SPEED_Z)
+
+    if WIND_SPEED_X != 0 or WIND_SPEED_Y != 0:
+        speed = math.sqrt(WIND_SPEED_X**2 + WIND_SPEED_Y**2)
+        print(f"  Wind: ({WIND_SPEED_X}, {WIND_SPEED_Y}, {WIND_SPEED_Z}) m/s — {speed:.1f} m/s total")
+
     for i in range(NUM_ORANGE):
         x, y = positions[i]
         sdf += orange_marker(i + 1, x, y)
