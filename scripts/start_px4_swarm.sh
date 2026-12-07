@@ -9,7 +9,7 @@ NUM_DRONES=${1:-2}
 # Default model for all drones (overridden by DRONE_MODELS below)
 PX4_MODEL=${2:-gz_x500_mono_cam_45}
 # Gazebo world: sar_village (buildings + targets), default, baylands, etc.
-PX4_GZ_WORLD=${PX4_GZ_WORLD:-baylands_sar}
+PX4_GZ_WORLD=${PX4_GZ_WORLD:-sar_village}
 # Per-drone models: drone 1 = 45° scout, drone 2 = down-facing lander
 # Format: "model1,model2,model3" — falls back to PX4_MODEL if not set
 DRONE_MODELS=${DRONE_MODELS:-"gz_x500_mono_cam_45,gz_x500_mono_cam_down"}
@@ -70,7 +70,7 @@ get_model() {
 
 DRONE1_MODEL=$(get_model 1)
 echo "Starting drone 1 (starts Gazebo, model: ${DRONE1_MODEL}, world: ${PX4_GZ_WORLD})..."
-PX4_SYS_AUTOSTART=4001 PX4_SIM_MODEL="${DRONE1_MODEL}" PX4_GZ_WORLD="${PX4_GZ_WORLD}" \
+HEADLESS=1 PX4_SYS_AUTOSTART=4001 PX4_SIM_MODEL="${DRONE1_MODEL}" PX4_GZ_WORLD="${PX4_GZ_WORLD}" \
     ./build/px4_sitl_default/bin/px4 -i 1 > /dev/null 2>&1 &
 PIDS+=($!)
 echo "  PID: ${PIDS[-1]}"
@@ -84,7 +84,7 @@ for i in $(seq 2 "$NUM_DRONES"); do
     GZ_MODEL="${DRONE_MODEL#gz_}"
     echo "Starting drone $i (pose: 0,${POSE_Y}, model: ${GZ_MODEL})..."
 
-    GZ_WORLD=$(gz topic -l 2>/dev/null | grep -oP '/world/\K[^/]+' | head -1)
+    GZ_WORLD=$(gz topic -l 2>/dev/null | grep -oP '/world/\K[^/]+' | head -1 || true)
     GZ_WORLD=${GZ_WORLD:-default}
 
     gz service -s "/world/${GZ_WORLD}/create" \
@@ -117,11 +117,11 @@ python3 "$HOME/drone-vla/scripts/set_px4_params.py" 2>&1 || true
 echo ""
 echo "=== Starting camera image bridges ==="
 # Discover Gazebo camera topics — retry up to 3 times for heavy worlds (baylands)
-GZ_WORLD=$(gz topic -l 2>/dev/null | grep -oP '/world/\K[^/]+' | head -1)
+GZ_WORLD=$(gz topic -l 2>/dev/null | grep -oP '/world/\K[^/]+' | head -1 || true)
 GZ_WORLD=${GZ_WORLD:-default}
 CAM_COUNT=0
 for ATTEMPT in 1 2 3; do
-    for CAM_TOPIC in $(gz topic -l 2>/dev/null | grep "imager/image$"); do
+    for CAM_TOPIC in $(gz topic -l 2>/dev/null | grep "imager/image$" || true); do
         echo "  Bridge: $CAM_TOPIC"
         ros2 run ros_gz_image image_bridge "$CAM_TOPIC" > /dev/null 2>&1 &
         PIDS+=($!)

@@ -220,8 +220,7 @@ class SwarmManager(Node):
                         x, y, z = self.ca.deconflict_target(d.id, *target)
                     if not task.bypass_ca:
                         x, y, z = self.ca.apply_avoidance_to_target(d.id, x, y, z)
-                    yaw = math.atan2(y - d.pos.y, x - d.pos.x)
-                    d.publish_trajectory(x, y, z, yaw)
+                    d.publish_trajectory(x, y, z, float("nan"))
 
                     if d.at_target(tolerance_m=2.0):
                         if not task.advance():
@@ -234,7 +233,8 @@ class SwarmManager(Node):
                                 vs.start()
                                 self._visual_servos[d.id] = vs
                                 self.get_logger().info(
-                                    f"Drone {d.id}: visual servo activated for {color} marker"
+                                    f"Drone {d.id}: visual servo activated for {color} marker "
+                                    f"at pos=({d.pos.x:.1f},{d.pos.y:.1f},{d.pos.z:.1f}) alt={d.altitude_agl:.1f}m"
                                 )
                 else:
                     d.publish_current_target()
@@ -286,7 +286,10 @@ class SwarmManager(Node):
 
         self.assign_gps_waypoints(
             self.scout.lander_id,
-            [(sighting.lat, sighting.lon, 8.0)],
+            [
+                (sighting.lat, sighting.lon, 25.0),
+                (sighting.lat, sighting.lon, 8.0),
+            ],
             bypass_ca=True,
         )
 
@@ -296,7 +299,7 @@ class SwarmManager(Node):
         self.get_logger().info(
             f"Lander (drone {self.scout.lander_id}) dispatched to "
             f"{sighting.color} helipad at ({sighting.lat:.6f}, {sighting.lon:.6f}) "
-            f"— visual servo will activate on arrival at 8m"
+            f"— approach at 25m, descend to 8m, then visual servo"
         )
 
     def _follow_tick(self):
@@ -395,11 +398,20 @@ class SwarmManager(Node):
     def assign_gps_waypoints(
         self, drone_id: int, gps_waypoints: list[tuple[float, float, float]], bypass_ca: bool = False
     ):
-        """Assign GPS waypoints (lat, lon, alt_agl_m) — converted to NED internally."""
+        """Assign GPS waypoints (lat, lon, alt_agl_m) — converted to NED in drone's own frame."""
+        drone = next((d for d in self.drones if d.id == drone_id), None)
+        if drone and drone._ref_set:
+            ref_lat, ref_lon = drone.ref_lat, drone.ref_lon
+        else:
+            ref_lat, ref_lon = self.home_lat, self.home_lon
         ned_waypoints = [
-            gps_to_ned(lat, lon, alt, self.home_lat, self.home_lon)
+            gps_to_ned(lat, lon, alt, ref_lat, ref_lon)
             for lat, lon, alt in gps_waypoints
         ]
+        self.get_logger().info(
+            f"GPS→NED for drone {drone_id}: ref=({ref_lat:.6f},{ref_lon:.6f}) "
+            f"waypoints={ned_waypoints}"
+        )
         self.assign_task(drone_id, ned_waypoints, bypass_ca=bypass_ca)
 
     def assign_formation(self, positions: dict[int, tuple[float, float, float]]):

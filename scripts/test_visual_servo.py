@@ -15,7 +15,7 @@ from drone_vla.cv.visual_servo import VisualServo
 
 
 def find_marker_gps(world_sdf: str) -> tuple[float, float] | None:
-    """Read helipad_orange_1 pose and world origin from SDF, return marker GPS."""
+    """Read first orange helipad pose and world origin from SDF, return marker GPS."""
     with open(world_sdf) as f:
         content = f.read()
 
@@ -26,7 +26,7 @@ def find_marker_gps(world_sdf: str) -> tuple[float, float] | None:
     origin_lat = float(lat_match.group(1))
     origin_lon = float(lon_match.group(1))
 
-    match = re.search(r'<model name="helipad_orange_1">.*?<pose>(.*?)</pose>', content, re.DOTALL)
+    match = re.search(r'<model name="helipad_orange[^"]*">.*?<pose>(.*?)</pose>', content, re.DOTALL)
     if not match:
         return None
 
@@ -68,7 +68,22 @@ def main():
         print(f"  D{d.id}: NED=({d.pos.x:.1f}, {d.pos.y:.1f}, {d.pos.z:.1f}) GPS=({d.pos.lat:.6f}, {d.pos.lon:.6f}) alt={d.altitude_agl:.1f}m")
 
     worlds_dir = os.path.expanduser("~/PX4-Autopilot/Tools/simulation/gz/worlds")
-    for world_name in ["baylands_sar", "sar_village"]:
+    # Detect which Gazebo world is actually running
+    import subprocess
+    try:
+        topics = subprocess.check_output(["gz", "topic", "-l"], timeout=5, text=True)
+        import re as re2
+        wm = re2.search(r'/world/(\S+?)/', topics)
+        active_world = wm.group(1) if wm else None
+    except Exception:
+        active_world = None
+    world_order = [active_world] if active_world else []
+    for w in ["sar_village", "baylands_sar"]:
+        if w not in world_order:
+            world_order.append(w)
+    print(f"Active Gazebo world: {active_world}, search order: {world_order}")
+
+    for world_name in world_order:
         sdf = os.path.join(worlds_dir, f"{world_name}.sdf")
         if os.path.exists(sdf):
             result = find_marker_gps(sdf)
@@ -97,27 +112,36 @@ def main():
     swarm.scout = None
 
     from drone_vla.flight.geo import gps_to_ned
-    ned = gps_to_ned(marker_lat, marker_lon, 8.0, home_lat, home_lon)
+    ned_home = gps_to_ned(marker_lat, marker_lon, 8.0, home_lat, home_lon)
+    ned_d2 = gps_to_ned(marker_lat, marker_lon, 8.0, d2.ref_lat, d2.ref_lon)
     print(f"\nStep 2: Flying lander to marker GPS ({marker_lat:.6f}, {marker_lon:.6f})")
-    print(f"  NED target: ({ned[0]:.1f}, {ned[1]:.1f}, {ned[2]:.1f})")
+    print(f"  NED target (home frame): ({ned_home[0]:.1f}, {ned_home[1]:.1f}, {ned_home[2]:.1f})")
+    print(f"  NED target (D2 frame):   ({ned_d2[0]:.1f}, {ned_d2[1]:.1f}, {ned_d2[2]:.1f})")
     print(f"  D2 current NED: ({d2.pos.x:.1f}, {d2.pos.y:.1f}, {d2.pos.z:.1f})")
     print(f"  D2 ref: ({d2.ref_lat:.6f}, {d2.ref_lon:.6f})")
-    swarm.assign_gps_waypoints(2, [(marker_lat, marker_lon, 8.0)], bypass_ca=True)
+    print(f"  Home:   ({home_lat:.6f}, {home_lon:.6f})")
+    print(f"  Offset: {(d2.ref_lat - home_lat)*111320:.1f}m N, {(d2.ref_lon - home_lon)*111320*math.cos(math.radians(home_lat)):.1f}m E")
+    swarm.assign_gps_waypoints(2, [
+        (marker_lat, marker_lon, 25.0),
+        (marker_lat, marker_lon, 8.0),
+    ], bypass_ca=True)
 
     task = swarm._tasks.get(2)
     if task:
-        print(f"  Task waypoint: {task.waypoints[0]} bypass_ca={task.bypass_ca}")
+        print(f"  Task waypoints: {len(task.waypoints)} bypass_ca={task.bypass_ca}")
+        for j, wp in enumerate(task.waypoints):
+            print(f"    WP{j}: ({wp[0]:.1f}, {wp[1]:.1f}, {wp[2]:.1f})")
 
-    for i in range(60):
+    for i in range(90):
         time.sleep(1)
         dlat = (d2.pos.lat - marker_lat) * 111320
         dlon = (d2.pos.lon - marker_lon) * 111320 * math.cos(math.radians(d2.pos.lat))
-        dist = math.sqrt(dlat * dlat + dlon * dlon)
-        ned_dist = math.sqrt((d2.pos.x - ned[0])**2 + (d2.pos.y - ned[1])**2)
+        gps_dist = math.sqrt(dlat * dlat + dlon * dlon)
         if i % 3 == 0:
-            print(f"  t={i}s NED=({d2.pos.x:.1f},{d2.pos.y:.1f},{d2.pos.z:.1f}) ned_dist={ned_dist:.1f}m gps_dist={dist:.1f}m")
-        if ned_dist < 3.0 and d2.altitude_agl < 10:
-            print(f"  ARRIVED: ned_dist={ned_dist:.1f}m gps_dist={dist:.1f}m alt={d2.altitude_agl:.1f}m")
+            wp_idx = task.current_index if task else 0
+            print(f"  t={i}s NED=({d2.pos.x:.1f},{d2.pos.y:.1f},{d2.pos.z:.1f}) alt={d2.altitude_agl:.1f}m gps_dist={gps_dist:.1f}m wp={wp_idx}/{len(task.waypoints) if task else 0}")
+        if gps_dist < 3.0 and d2.altitude_agl < 10:
+            print(f"  ARRIVED over marker: gps_dist={gps_dist:.1f}m alt={d2.altitude_agl:.1f}m")
             break
 
     time.sleep(2)

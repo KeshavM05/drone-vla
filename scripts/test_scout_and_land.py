@@ -41,7 +41,7 @@ def parse_marker_positions(sdf_path: str) -> list[tuple[str, float, float]]:
     with open(sdf_path) as f:
         content = f.read()
     for m in re.finditer(
-        r'<model name="helipad_(orange|blue)_\d+">\s*<static>true</static>\s*'
+        r'<model name="helipad_(orange|blue)(?:_\d+)?">\s*<static>true</static>\s*'
         r'<pose>([\d.e+-]+)\s+([\d.e+-]+)',
         content,
     ):
@@ -318,17 +318,33 @@ class TestAbort(Exception):
 
 
 def find_sdf() -> str:
-    """Find the active world SDF with markers."""
-    candidates = [
-        os.path.expanduser("~/PX4-Autopilot/Tools/simulation/gz/worlds/baylands_sar.sdf"),
-        os.path.join(os.path.dirname(__file__), "..", "worlds", "baylands_sar.sdf"),
-        os.path.expanduser("~/PX4-Autopilot/Tools/simulation/gz/worlds/sar_village.sdf"),
-        os.path.join(os.path.dirname(__file__), "..", "worlds", "sar_village.sdf"),
-    ]
-    for path in candidates:
-        if os.path.isfile(path):
-            markers = parse_marker_positions(path)
-            if markers:
+    """Find the active world SDF with markers by detecting the running Gazebo world."""
+    active_world = None
+    try:
+        result = subprocess.run(
+            ["gz", "topic", "-l"], capture_output=True, text=True, timeout=5
+        )
+        for line in result.stdout.strip().split("\n"):
+            m = re.search(r"/world/([^/]+)/", line)
+            if m:
+                active_world = m.group(1)
+                break
+    except Exception:
+        pass
+
+    worlds_dir = os.path.join(os.path.dirname(__file__), "..", "worlds")
+    px4_worlds = os.path.expanduser("~/PX4-Autopilot/Tools/simulation/gz/worlds")
+
+    if active_world:
+        for base in [px4_worlds, worlds_dir]:
+            path = os.path.join(base, f"{active_world}.sdf")
+            if os.path.isfile(path) and parse_marker_positions(path):
+                return path
+
+    for name in ["sar_village", "baylands_sar"]:
+        for base in [px4_worlds, worlds_dir]:
+            path = os.path.join(base, f"{name}.sdf")
+            if os.path.isfile(path) and parse_marker_positions(path):
                 return path
     return ""
 
