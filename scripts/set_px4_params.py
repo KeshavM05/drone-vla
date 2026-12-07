@@ -12,6 +12,7 @@ PARAMS = {
     "SYS_HAS_MAG": 1,
     "COM_ARM_WO_GPS": 1,
     "SDLOG_MODE": -1,
+    "EKF2_GPS_CHECK": 0,
 }
 
 
