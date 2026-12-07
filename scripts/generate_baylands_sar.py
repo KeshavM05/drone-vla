@@ -20,14 +20,14 @@ WIND_SPEED_X = float(os.environ.get("WIND_SPEED_X", "0"))
 WIND_SPEED_Y = float(os.environ.get("WIND_SPEED_Y", "0"))
 WIND_SPEED_Z = float(os.environ.get("WIND_SPEED_Z", "0"))
 
-MIN_DIST_FROM_ORIGIN = 30
-MAX_DIST_FROM_ORIGIN = 80
-MIN_DIST_BETWEEN = 20
+MIN_DIST_FROM_ORIGIN = 15
+MAX_DIST_FROM_ORIGIN = 40
+MIN_DIST_BETWEEN = 15
 NUM_ORANGE = 2
 NUM_BLUE = 2
 RADIUS = 0.5  # 1m diameter — larger for visibility from altitude
 HEIGHT = 0.5  # 50cm tall cylinder
-MARKER_Z = 2.0  # above terrain (baylands has varying terrain height)
+MARKER_Z = 5.0  # well above terrain (baylands terrain varies ±3m around spawn)
 
 
 def random_point():
@@ -118,7 +118,24 @@ HEADER = """\
     </plugin>
     -->
 
-    <!-- ============ SAR MARKERS (70cm diameter, randomly placed) ============ -->
+    <!-- Ground plane near world origin for drone takeoff/landing -->
+    <model name="ground_plane">
+      <static>true</static>
+      <pose>0 0 0 0 0 0</pose>
+      <link name="link">
+        <collision name="collision">
+          <geometry><plane><normal>0 0 1</normal><size>200 200</size></plane></geometry>
+        </collision>
+        <visual name="visual">
+          <geometry><plane><normal>0 0 1</normal><size>200 200</size></plane></geometry>
+          <material>
+            <ambient>0.3 0.35 0.2 1</ambient><diffuse>0.3 0.35 0.2 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+
+    <!-- ============ SAR MARKERS (1m diameter, randomly placed) ============ -->
 """
 
 

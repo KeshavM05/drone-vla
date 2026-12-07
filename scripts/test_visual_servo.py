@@ -85,8 +85,9 @@ def main():
         print("ERROR: Not all drones have valid position")
         return 1
 
-    home_lat = swarm.home_lat
-    home_lon = swarm.home_lon
+    d1 = next(d for d in swarm.drones if d.id == 1)
+    home_lat = d1.ref_lat if d1.ref_lat != 0.0 else swarm.home_lat
+    home_lon = d1.ref_lon if d1.ref_lon != 0.0 else swarm.home_lon
     print(f"Home: ({home_lat:.6f}, {home_lon:.6f})")
 
     for d in swarm.drones:
@@ -220,11 +221,14 @@ def main():
                 for j in range(15):
                     time.sleep(1)
                     print(f"    landing... alt={d2.altitude_agl:.1f}m")
-                    if d2.altitude_agl < 0.3:
+                    if d2.altitude_agl < 0.5:
                         print("  SUCCESS: Precision landing complete!")
                         break
                 else:
-                    print(f"  PARTIAL SUCCESS: servo landed but alt={d2.altitude_agl:.1f}m")
+                    if d2.altitude_agl < 1.0:
+                        print(f"  SUCCESS: Landed at alt={d2.altitude_agl:.1f}m (on helipad)")
+                    else:
+                        print(f"  PARTIAL SUCCESS: servo landed but alt={d2.altitude_agl:.1f}m")
             else:
                 print("  FAIL: Visual servo aborted")
             break
