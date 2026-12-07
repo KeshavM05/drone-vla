@@ -41,11 +41,12 @@ class SwarmState(str, Enum):
 class DroneTask:
     """A waypoint sequence assigned to one drone."""
 
-    def __init__(self, drone_id: int, waypoints: list[tuple[float, float, float]]):
+    def __init__(self, drone_id: int, waypoints: list[tuple[float, float, float]], bypass_ca: bool = False):
         self.drone_id = drone_id
         self.waypoints = waypoints
         self.current_index = 0
         self.complete = False
+        self.bypass_ca = bypass_ca
 
     @property
     def current_target(self) -> tuple[float, float, float] | None:
@@ -135,12 +136,12 @@ class SwarmManager(Node):
     def _handle_init(self):
         if not self._home_set:
             for d in self.drones:
-                if d.pos.valid and d.pos.lat != 0.0:
-                    self.home_lat = d.pos.lat
-                    self.home_lon = d.pos.lon
+                if d._ref_set:
+                    self.home_lat = d.ref_lat
+                    self.home_lon = d.ref_lon
                     self._home_set = True
                     self.get_logger().info(
-                        f"Home set from drone {d.id} GPS: ({d.pos.lat:.6f}, {d.pos.lon:.6f})"
+                        f"Home set from PX4 ref: ({d.ref_lat:.6f}, {d.ref_lon:.6f})"
                     )
                     break
         for d in self.drones:
@@ -213,11 +214,12 @@ class SwarmManager(Node):
             if task and not task.complete:
                 target = task.current_target
                 if target:
-                    if d.id in self._pending_servos:
+                    if task.bypass_ca or d.id in self._pending_servos:
                         x, y, z = target
                     else:
                         x, y, z = self.ca.deconflict_target(d.id, *target)
-                    x, y, z = self.ca.apply_avoidance_to_target(d.id, x, y, z)
+                    if not task.bypass_ca:
+                        x, y, z = self.ca.apply_avoidance_to_target(d.id, x, y, z)
                     yaw = math.atan2(y - d.pos.y, x - d.pos.x)
                     d.publish_trajectory(x, y, z, yaw)
 
@@ -246,7 +248,7 @@ class SwarmManager(Node):
 
     def _scout_tick(self):
         """Check scout drone detections and dispatch lander to new markers."""
-        if not self._detector:
+        if not self._detector or not self.scout:
             return
         scout = next((d for d in self.drones if d.id == self.scout.scout_id), None)
         if not scout or not scout.pos.valid:
@@ -383,7 +385,7 @@ class SwarmManager(Node):
                 self.ca.deconflict_target(drone_id, x, y, z)
                 for x, y, z in waypoints
             ]
-        self._tasks[drone_id] = DroneTask(drone_id, final)
+        self._tasks[drone_id] = DroneTask(drone_id, final, bypass_ca=bypass_ca)
         alt_label = f"{-final[0][2]:.0f}m AGL" if final else "n/a"
         self.get_logger().info(
             f"Drone {drone_id}: assigned {len(waypoints)} waypoints "

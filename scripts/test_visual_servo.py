@@ -14,10 +14,17 @@ from drone_vla.cv.detector import DetectionManager
 from drone_vla.cv.visual_servo import VisualServo
 
 
-def find_marker_gps(world_sdf: str, home_lat: float, home_lon: float) -> tuple[float, float] | None:
-    """Read helipad_orange_1 pose from SDF and convert to GPS."""
+def find_marker_gps(world_sdf: str) -> tuple[float, float] | None:
+    """Read helipad_orange_1 pose and world origin from SDF, return marker GPS."""
     with open(world_sdf) as f:
         content = f.read()
+
+    lat_match = re.search(r'<latitude_deg>(.*?)</latitude_deg>', content)
+    lon_match = re.search(r'<longitude_deg>(.*?)</longitude_deg>', content)
+    if not lat_match or not lon_match:
+        return None
+    origin_lat = float(lat_match.group(1))
+    origin_lon = float(lon_match.group(1))
 
     match = re.search(r'<model name="helipad_orange_1">.*?<pose>(.*?)</pose>', content, re.DOTALL)
     if not match:
@@ -27,8 +34,8 @@ def find_marker_gps(world_sdf: str, home_lat: float, home_lon: float) -> tuple[f
     enu_x, enu_y = float(parts[0]), float(parts[1])
     north_m, east_m = enu_y, enu_x
 
-    lat = home_lat + north_m / 111320
-    lon = home_lon + east_m / (111320 * math.cos(math.radians(home_lat)))
+    lat = origin_lat + north_m / 111320
+    lon = origin_lon + east_m / (111320 * math.cos(math.radians(origin_lat)))
     return lat, lon
 
 
@@ -58,13 +65,13 @@ def main():
     print(f"Home: ({home_lat:.6f}, {home_lon:.6f})")
 
     for d in swarm.drones:
-        print(f"  D{d.id}: alt={d.altitude_agl:.1f}m lat={d.pos.lat:.6f} lon={d.pos.lon:.6f}")
+        print(f"  D{d.id}: NED=({d.pos.x:.1f}, {d.pos.y:.1f}, {d.pos.z:.1f}) GPS=({d.pos.lat:.6f}, {d.pos.lon:.6f}) alt={d.altitude_agl:.1f}m")
 
     worlds_dir = os.path.expanduser("~/PX4-Autopilot/Tools/simulation/gz/worlds")
     for world_name in ["baylands_sar", "sar_village"]:
         sdf = os.path.join(worlds_dir, f"{world_name}.sdf")
         if os.path.exists(sdf):
-            result = find_marker_gps(sdf, home_lat, home_lon)
+            result = find_marker_gps(sdf)
             if result:
                 marker_lat, marker_lon = result
                 print(f"Found marker in {world_name}: ({marker_lat:.6f}, {marker_lon:.6f})")
@@ -75,29 +82,42 @@ def main():
 
     d2 = next(d for d in swarm.drones if d.id == 2)
 
-    if d2.altitude_agl < 5:
-        print("\nStep 1: Takeoff...")
-        swarm.command_takeoff()
-        for _ in range(30):
-            time.sleep(1)
-            if d2.altitude_agl > 10:
-                break
-        print(f"  D2 at {d2.altitude_agl:.1f}m")
-    else:
-        print(f"\nDrones already in flight (D2 at {d2.altitude_agl:.1f}m)")
+    print("\nStep 1: Takeoff (arm + offboard)...")
+    swarm.command_takeoff()
+    for _ in range(60):
+        time.sleep(1)
+        if swarm.state == SwarmState.IN_FLIGHT:
+            break
+    if swarm.state != SwarmState.IN_FLIGHT:
+        print(f"  ERROR: stuck in state {swarm.state.value}")
+        return 1
+    print(f"  D2 at {d2.altitude_agl:.1f}m — state: {swarm.state.value}")
 
-    print(f"\nStep 2: Flying lander to marker at ({marker_lat:.6f}, {marker_lon:.6f}) at 8m AGL (CA bypassed)...")
+    # Disable scout to prevent it from overwriting D2's waypoint
+    swarm.scout = None
+
+    from drone_vla.flight.geo import gps_to_ned
+    ned = gps_to_ned(marker_lat, marker_lon, 8.0, home_lat, home_lon)
+    print(f"\nStep 2: Flying lander to marker GPS ({marker_lat:.6f}, {marker_lon:.6f})")
+    print(f"  NED target: ({ned[0]:.1f}, {ned[1]:.1f}, {ned[2]:.1f})")
+    print(f"  D2 current NED: ({d2.pos.x:.1f}, {d2.pos.y:.1f}, {d2.pos.z:.1f})")
+    print(f"  D2 ref: ({d2.ref_lat:.6f}, {d2.ref_lon:.6f})")
     swarm.assign_gps_waypoints(2, [(marker_lat, marker_lon, 8.0)], bypass_ca=True)
+
+    task = swarm._tasks.get(2)
+    if task:
+        print(f"  Task waypoint: {task.waypoints[0]} bypass_ca={task.bypass_ca}")
 
     for i in range(60):
         time.sleep(1)
         dlat = (d2.pos.lat - marker_lat) * 111320
         dlon = (d2.pos.lon - marker_lon) * 111320 * math.cos(math.radians(d2.pos.lat))
         dist = math.sqrt(dlat * dlat + dlon * dlon)
-        if i % 5 == 0:
-            print(f"  D2: alt={d2.altitude_agl:.1f}m dist={dist:.1f}m")
-        if dist < 3.0 and d2.altitude_agl < 10:
-            print(f"  ARRIVED: alt={d2.altitude_agl:.1f}m dist={dist:.1f}m")
+        ned_dist = math.sqrt((d2.pos.x - ned[0])**2 + (d2.pos.y - ned[1])**2)
+        if i % 3 == 0:
+            print(f"  t={i}s NED=({d2.pos.x:.1f},{d2.pos.y:.1f},{d2.pos.z:.1f}) ned_dist={ned_dist:.1f}m gps_dist={dist:.1f}m")
+        if ned_dist < 3.0 and d2.altitude_agl < 10:
+            print(f"  ARRIVED: ned_dist={ned_dist:.1f}m gps_dist={dist:.1f}m alt={d2.altitude_agl:.1f}m")
             break
 
     time.sleep(2)

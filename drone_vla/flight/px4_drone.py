@@ -74,6 +74,9 @@ class PX4Drone:
         self.nav_state: int = 0
         self.arming_state: int = 0
         self.pos = DronePosition()
+        self.ref_lat: float = 0.0
+        self.ref_lon: float = 0.0
+        self._ref_set: bool = False
 
         self._target: Optional[tuple[float, float, float]] = None
         self._target_yaw: float = float("nan")
@@ -91,6 +94,10 @@ class PX4Drone:
         self.pos.vz = msg.vz
         self.pos.heading_rad = msg.heading
         self.pos.valid = True
+        if msg.ref_lat != 0.0 and not self._ref_set:
+            self.ref_lat = msg.ref_lat
+            self.ref_lon = msg.ref_lon
+            self._ref_set = True
 
     def _on_global_pos(self, msg: VehicleGlobalPosition):
         self.pos.lat = msg.lat
