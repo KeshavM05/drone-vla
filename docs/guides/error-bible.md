@@ -629,6 +629,37 @@ Longer-term: increase retry delay or add a `gz topic -l | grep -q imager` guard 
 
 ---
 
+### Baylands Markers Invisible from Altitude (Day 10)
+
+**Symptom:** Scout drone at 15m sees no orange/blue markers on baylands_sar world. Color detection returns zero detections despite markers being placed within 15-40m of spawn. Worked fine on sar_village (flat world).
+
+**Root cause:** Multi-layered issue requiring 4 iterations to solve:
+
+1. **z=0.025 (5cm flat disc):** Original markers were only 5cm tall cylinders at ground level. Completely invisible from 15m altitude - too thin to register on camera, blended into ground plane texture.
+2. **z=2.0:** Raised markers 2m above ground. Still invisible - baylands terrain heightmap from Fuel has varying elevation near spawn, and terrain mesh occludes markers at this height.
+3. **z=5.0:** Raised to 5m. Markers finally DETECTED by scout - but broke visual servo. At APPROACH_ALT=8m, the drone was only 3m above the marker. PID controller diverged with 200px oscillations, NED commands saturating at +/-2.0m clamp. The servo geometry assumes markers are on the ground.
+4. **z=0.25 (50cm tall, 1m wide cylinder with emissive material):** The winning combination. 50cm tall cylinders with strong emissive glow (orange: 0.5/0.1/0.0, blue: 0.0/0.1/0.5) are visible from 15m altitude. Ground-level placement preserves correct servo geometry.
+
+**Additional fix:** The `generate_baylands_sar.py` script's HEADER template was missing the ground_plane model (200x200m flat plane at z=0). The ground plane existed in the SDF but was lost on every regeneration. Added to generator HEADER.
+
+**Also:** Marker placement radius reduced from 30-80m to 15-40m from spawn for more uniform terrain under the ground plane.
+
+**Fix commits:** `72dcc66` (z=2.0), `ccef402` (z=5.0 + ground plane in generator), `ec94c63` (z=0.25 final fix)
+
+---
+
+### pymavlink set_px4_params.py Hangs on baylands (Day 10)
+
+**Symptom:** `scripts/set_px4_params.py` consistently hangs when PX4 is running baylands_sar world. Works fine on sar_village. The script uses pymavlink UDP connection on ports 14541-14543.
+
+**Root cause:** Not fully diagnosed. Likely a timing issue - baylands world takes much longer to load from Gazebo Fuel, and PX4's MAVLink interface may not be ready when pymavlink tries to connect. The `wait_heartbeat(timeout=10)` may succeed but subsequent param_set_send calls block.
+
+**Workaround:** Kill the params script process manually (`kill <PID>`). The start script has `|| true` so it proceeds to camera bridges. EKF2_GPS_CHECK=0 and other params are not set, but drones still fly in SITL with force-arm.
+
+**Status:** Unresolved. Low priority - params are nice-to-have for SITL, not blocking.
+
+---
+
 ## Quick Reference: Diagnostic Order
 
 When something's broken, check in this order:

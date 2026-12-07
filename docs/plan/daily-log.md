@@ -8,6 +8,16 @@ tags:
 ---
 # Daily Log
 
+## Dec 7, 2026 - Day 10 Session 6 (EC2 Agent - Baylands E2E ALL 7/7 PASSED)
+
+**Plan:** Fix baylands marker visibility so scout can detect markers from altitude, then run full E2E test on baylands_sar.
+**Actual:** (1) Iterated through 4 marker height configurations: z=0.025 (invisible - too thin), z=2.0 (invisible - terrain occlusion), z=5.0 (detected but broke visual servo - drone only 3m above marker, PID diverges at 200px), z=0.25 with 50cm tall cylinders + emissive material (WORKS). (2) Added ground_plane model (200x200m at z=0) to generator HEADER - was missing, lost on every regeneration. (3) Reduced marker placement radius from 30-80m to 15-40m from spawn. (4) **ALL 7/7 E2E tests PASSED on baylands_sar**: camera_discovery, telemetry, takeoff (d1=6.1m, d2=6.1m), scout_waypoints (12 assigned), marker_detection (blue helipad sighted), lander_dispatch, precision_landing (landed at 0.5m AGL, 4px error). (5) Visual servo descent: 9.5m to 1.5m with 0-4px centering error, touchdown confirmed. (6) pymavlink params script consistently hangs on baylands - must kill manually, start script continues via `|| true`.
+**Blocked by:** Nothing - baylands E2E is fully working.
+**Decision:** Markers at z=0.25 (50cm tall, 1m wide with emissive glow) is the sweet spot for baylands. Ground plane must be in generator HEADER.
+**Commits:** `ccef402` (markers z=5m + ground plane + closer placement), `ec94c63` (markers back to z=0.25 - z=5 broke servo), `2f15c6a` (SYNC.md update with results)
+**Next:** Other test scenarios on baylands (drone_follow, collision_avoidance). Wind testing if WindEffects driver issue resolved.
+**Hours:** 1.5h
+
 ## Dec 7, 2026 - Day 10 Session 5 (EC2 Agent — Baylands Switch + E2E Verification)
 
 **Plan:** Verify all fixes on EC2 GPU instance, switch to baylands_sar world, run full E2E test.
