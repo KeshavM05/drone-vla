@@ -56,9 +56,13 @@
       <elevation>38</elevation>
     </spherical_coordinates>
 
+    <!-- WindEffects disabled: deadlocks Gazebo on EC2 (NVIDIA 595.x driver).
+         See docs/guides/ec2-error-bible.md entry 8.1. Re-enable after driver fix. -->
+    <!--
     <plugin filename="gz-sim-wind-effects-system" name="gz::sim::systems::WindEffects">
       <force_approximation_scaling_factor>1.0</force_approximation_scaling_factor>
     </plugin>
+    -->
 
     <!-- ============ SAR MARKERS (70cm diameter, randomly placed) ============ -->
     <model name="helipad_orange_1">
