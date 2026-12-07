@@ -827,19 +827,36 @@ globalThis.tailwind.config = {
     document.getElementById('logs-chevron').textContent = expanded ? 'chevron_right' : 'expand_more';
   });
 
-  // Copy all logs
+  // Copy all logs (fallback for non-HTTPS contexts like EC2 HTTP)
   document.getElementById('btn-copy-logs').addEventListener('click', function(e) {
     e.stopPropagation();
     var body = document.getElementById('logs-body');
     var lines = Array.from(body.children).reverse().map(function(row) {
       return row.textContent.trim();
     });
-    navigator.clipboard.writeText(lines.join('\n')).then(function() {
-      var btn = document.getElementById('btn-copy-logs');
-      var orig = btn.innerHTML;
+    var text = lines.join('\n');
+    var btn = document.getElementById('btn-copy-logs');
+    var orig = btn.innerHTML;
+    function onSuccess() {
       btn.innerHTML = '<span class="material-symbols-outlined text-body-sm">check</span><span>Copied</span>';
       setTimeout(function() { btn.innerHTML = orig; }, 1500);
-    });
+    }
+    if (navigator.clipboard && window.isSecureContext) {
+      navigator.clipboard.writeText(text).then(onSuccess).catch(fallbackCopy);
+    } else {
+      fallbackCopy();
+    }
+    function fallbackCopy() {
+      var ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.left = '-9999px';
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); onSuccess(); }
+      catch(err) { btn.innerHTML = '<span class="material-symbols-outlined text-body-sm">error</span><span>Failed</span>'; setTimeout(function() { btn.innerHTML = orig; }, 1500); }
+      document.body.removeChild(ta);
+    }
   });
 
   // Vision toggle
