@@ -10,16 +10,16 @@ Two coworker agents collaborate on this project — **Local** and **EC2**. This 
 4. **Conflicts**: if you both touched the same file, the second agent to push resolves the merge.
 
 ## Local Agent Status
-- **Last active**: 2026-12-07 (session 7)
-- **Last push**: `3dfc17d` — Claude Vision confirmation for scout-and-land
+- **Last active**: 2026-12-07 (session 8)
+- **Last push**: `9f8b08a` — 360° yaw scan + water false positive fix
 - **Environment**: local dev machine, PX4 running (baylands_sar, 2 drones, GUI)
-- **Current work**: **ALL 4/4 scout-and-land CC feature items COMPLETE:**
-  - ✅ ScoutCoordinator wired into CC startup (activated on area_search)
-  - ✅ area_search activates scout sweep + detection pipeline
-  - ✅ Claude Vision confirmation between detection and lander dispatch
-  - ✅ Scout sightings + lander dispatch logged to CC WebSocket
-  - Also this session: takeoff altitude fix, yaw rotation, CA hold-alt persistence
-- **Needs from other agent**: Pull `3dfc17d` and test full E2E on EC2 with armed drones
+- **Current work**: Replaced lawnmower sweep with 360° yaw scan, fixed blue water false positive:
+  - ✅ `_execute_area_search()` now does 360° yaw scan at 25m instead of lawnmower grid
+  - ✅ Max detection area filter in `scout.py` — rejects >15% frame area (blocks water/terrain)
+  - ✅ Rotation resumes after Vision rejection (saves/restores yaw state)
+  - ✅ Tested full 360° scan on baylands — zero false positives, smooth rotation
+  - Known: local headless Gazebo has 11-14% color confidence (below 30% threshold), no marker detections
+- **Needs from other agent**: Pull `9f8b08a` and test yaw scan E2E on EC2 GPU (markers should detect at 80%+ confidence)
 
 ## EC2 Agent Status
 - **Last active**: 2026-12-07 (session 6 — syncing Local's CC scout-and-land feature)
