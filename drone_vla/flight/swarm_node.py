@@ -293,7 +293,7 @@ class SwarmManager(Node):
                 self._dispatch_lander(sighting)
 
     def _dispatch_lander(self, sighting):
-        """Send lander drone to a scouted marker for precision landing."""
+        """Send lander drone to scouted marker — smart approach handles landing."""
         lander = next(
             (d for d in self.drones if d.id == self.scout.lander_id), None
         )
@@ -303,25 +303,18 @@ class SwarmManager(Node):
         servo = self._visual_servos.get(self.scout.lander_id)
         if servo and servo.active:
             return
-        if self.scout.lander_id in self._pending_servos:
-            return
 
         self.assign_gps_waypoints(
             self.scout.lander_id,
-            [
-                (sighting.lat, sighting.lon, 25.0),
-                (sighting.lat, sighting.lon, 8.0),
-            ],
+            [(sighting.lat, sighting.lon, 20.0)],
             bypass_ca=True,
         )
-
-        self._pending_servos[self.scout.lander_id] = sighting.color
 
         self.scout.mark_dispatched(sighting)
         self.get_logger().info(
             f"Lander (drone {self.scout.lander_id}) dispatched to "
             f"{sighting.color} helipad at ({sighting.lat:.6f}, {sighting.lon:.6f}) "
-            f"— approach at 25m, descend to 8m, then visual servo"
+            f"— approach at 20m, then smart detect→center→descend"
         )
         if self._scout_event_cb:
             self._scout_event_cb("dispatch", sighting)

@@ -48,6 +48,7 @@ class SwarmBridge:
         self._loop: asyncio.AbstractEventLoop | None = None
         self._inspecting = False
         self._scan_alt = 25.0
+        self._scan_active = False
 
     def set_swarm_manager(self, swarm):
         self._swarm = swarm
@@ -328,10 +329,11 @@ class SwarmBridge:
 
     async def _execute_area_search(self, cmd: MissionCommand) -> dict:
         """Scout scan: D1 climbs high, 360° yaw scan with 45° camera, D2 on standby."""
+        import asyncio as _aio
         from drone_vla.cv.scout import ScoutCoordinator
 
         scout_id = 1
-        scan_alt = cmd.altitude_agl_m or 25.0
+        scan_alt = max(cmd.altitude_agl_m or 25.0, 25.0)
 
         if self._swarm.scout is None:
             self._swarm.scout = ScoutCoordinator(scout_id=1, lander_id=2)
@@ -345,15 +347,16 @@ class SwarmBridge:
             self._swarm.on_scout_confirm(self._handle_scout_confirm)
 
         self._scan_alt = scan_alt
+        self._scan_active = True
         lander_id = self._swarm.scout.lander_id
         self._swarm._hold_alt[scout_id] = -scan_alt
-        self._swarm._hold_alt[lander_id] = -15.0
+        self._swarm._hold_alt[lander_id] = -10.0
         self._swarm.command_yaw_rotate(scout_id, 360.0, rate_dps=10.0)
 
         vision_mode = "Vision-confirmed" if (self._vision and self._camera) else "auto"
         self.add_log(
             "info",
-            f"SCOUT SCAN: D{scout_id} → {scan_alt:.0f}m, D{lander_id} standby @ 15m",
+            f"SCOUT SCAN: D{scout_id} → {scan_alt:.0f}m, D{lander_id} standby @ 10m",
             "scout",
         )
         self.add_log(
@@ -361,6 +364,9 @@ class SwarmBridge:
             f"Scout-and-land pipeline ACTIVE — {vision_mode} dispatch",
             "scout",
         )
+
+        if self._loop and self._loop.is_running():
+            _aio.ensure_future(self._scan_relocate_loop(scout_id, scan_alt))
 
         return {
             "type": "area_search",
@@ -382,7 +388,7 @@ class SwarmBridge:
             self.add_log(
                 "info",
                 f"LANDER DISPATCHED: D2 → {data.color} helipad at "
-                f"({data.lat:.6f}, {data.lon:.6f}) — approach → servo → land",
+                f"({data.lat:.6f}, {data.lon:.6f}) — smart detect→center→descend",
                 "scout",
             )
 
@@ -421,7 +427,7 @@ class SwarmBridge:
                     )
                     await _aio.sleep(3.0)
 
-                inspect_alt = 15.0
+                inspect_alt = 18.0
                 self.add_log(
                     "info",
                     f"Descending D{scout_id} to {inspect_alt:.0f}m to inspect {sighting.color}...",
@@ -463,8 +469,10 @@ class SwarmBridge:
                             "scout",
                         )
                         self._swarm._yaw_rotate.pop(scout_id, None)
+                        self._scan_active = False
                         self._swarm._dispatch_lander(sighting)
-                        self.add_log("info", "Scan complete — lander dispatched, scout standing by", "scout")
+                        self.add_log("info", "Scan complete — lander dispatched, smart approach starting", "scout")
+                        _aio.ensure_future(self._smart_lander_approach(sighting))
                     else:
                         self.add_log(
                             "warning",
@@ -481,6 +489,7 @@ class SwarmBridge:
                         "scout",
                     )
                     self._swarm._dispatch_lander(sighting)
+                    _aio.ensure_future(self._smart_lander_approach(sighting))
             finally:
                 self._inspecting = False
 
@@ -489,6 +498,9 @@ class SwarmBridge:
         else:
             self._inspecting = False
             self._swarm._dispatch_lander(sighting)
+            if self._loop and self._loop.is_running():
+                import asyncio as _aio2
+                _aio2.run_coroutine_threadsafe(self._smart_lander_approach(sighting), self._loop)
 
     async def _return_and_resume_scan(self, scout_id, scan_alt, saved_rotate):
         """Climb scout back to scan altitude and resume yaw rotation."""
@@ -506,6 +518,251 @@ class SwarmBridge:
         if saved_rotate and scout_id not in self._swarm._yaw_rotate:
             self._swarm._yaw_rotate[scout_id] = saved_rotate
             self.add_log("info", "Resuming yaw scan after rejection", "scout")
+
+    async def _scan_relocate_loop(self, scout_id: int, scan_alt: float):
+        """Monitor yaw scan — if 360° completes with no hit, relocate and scan again."""
+        import asyncio as _aio
+        from drone_vla.flight.geo import offset_gps
+
+        scan_offsets = [
+            (40, 0), (0, 40), (-40, 0), (0, -40),
+            (40, 40), (-40, 40), (40, -40), (-40, -40),
+        ]
+        scan_index = 0
+
+        while self._scan_active:
+            # Wait for current yaw rotation to finish
+            for _ in range(60):
+                await _aio.sleep(1.0)
+                if not self._scan_active:
+                    return
+                if scout_id not in self._swarm._yaw_rotate:
+                    break
+            else:
+                return
+
+            if not self._scan_active:
+                return
+            if self._inspecting:
+                for _ in range(30):
+                    await _aio.sleep(1.0)
+                    if not self._inspecting or not self._scan_active:
+                        break
+                if not self._scan_active:
+                    return
+                continue
+
+            if scan_index >= len(scan_offsets):
+                self.add_log("warning", "Scout exhausted all scan positions — no marker found", "scout")
+                self._scan_active = False
+                return
+
+            north_m, east_m = scan_offsets[scan_index]
+            scan_index += 1
+
+            scout = next((d for d in self._swarm.drones if d.id == scout_id), None)
+            if not scout or not scout.pos.valid:
+                return
+
+            new_lat, new_lon = offset_gps(scout.pos.lat, scout.pos.lon, north_m, east_m)
+            self.add_log(
+                "info",
+                f"D{scout_id} no marker in 360° — relocating {north_m}m N, {east_m}m E (point {scan_index}/8)",
+                "scout",
+            )
+
+            self._swarm.assign_gps_waypoints(
+                scout_id, [(new_lat, new_lon, scan_alt)], bypass_ca=True,
+            )
+
+            # Wait for arrival
+            for _ in range(45):
+                await _aio.sleep(1.0)
+                if not self._scan_active:
+                    return
+                task = self._swarm._tasks.get(scout_id)
+                if task and task.complete:
+                    break
+            await _aio.sleep(2.0)
+
+            if not self._scan_active:
+                return
+
+            self._swarm.command_yaw_rotate(scout_id, 360.0, rate_dps=10.0)
+            self.add_log("info", f"D{scout_id} scanning 360° at new position...", "scout")
+
+    async def _smart_lander_approach(self, sighting):
+        """Smart landing: D2 flies to GPS, then detect→center→vision→descend loop."""
+        import asyncio as _aio
+        import math as _math
+        from drone_vla.flight.geo import offset_gps, haversine
+
+        lander_id = self._swarm.scout.lander_id if self._swarm.scout else 2
+        lander = next((d for d in self._swarm.drones if d.id == lander_id), None)
+        if not lander:
+            self.add_log("warning", f"D{lander_id} not found — aborting smart approach", "lander")
+            return
+
+        self.add_log(
+            "info",
+            f"D{lander_id} SMART APPROACH → {sighting.color} at "
+            f"({sighting.lat:.6f}, {sighting.lon:.6f})",
+            "lander",
+        )
+
+        # Phase 1: Wait for D2 to reach target area at 20m
+        for i in range(90):
+            await _aio.sleep(1.0)
+            if lander.pos.valid:
+                dist = haversine(lander.pos.lat, lander.pos.lon, sighting.lat, sighting.lon)
+                if dist < 8.0 and lander.altitude_agl > 15.0:
+                    break
+            if i == 89:
+                self.add_log("warning", f"D{lander_id} did not reach target area in 90s", "lander")
+                return
+
+        self.add_log(
+            "info",
+            f"D{lander_id} at target area ({lander.altitude_agl:.0f}m) — smart descent starting",
+            "lander",
+        )
+
+        # Phase 2: Progressive descent with detect→center→vision at each altitude
+        altitude_steps = [20.0, 15.0, 10.0, 5.0]
+        hfov_deg = 100.0
+
+        for step_alt in altitude_steps:
+            self._swarm._hold_alt[lander_id] = -step_alt
+
+            # Wait for altitude and stabilize
+            for _ in range(25):
+                await _aio.sleep(1.0)
+                if lander.pos.valid and abs(lander.altitude_agl - step_alt) < 2.0:
+                    break
+            await _aio.sleep(3.0)
+
+            # Try to detect orange marker with D2's nadir camera
+            marker_det = None
+            for attempt in range(8):
+                if self._detector:
+                    dets = self._detector.get_detections(lander_id)
+                    for d in dets:
+                        if d.label.startswith("orange") and d.source == "color":
+                            if marker_det is None or d.confidence > marker_det.confidence:
+                                marker_det = d
+                if marker_det:
+                    break
+                await _aio.sleep(0.8)
+
+            if marker_det:
+                cx, cy = marker_det.center_px
+                self.add_log(
+                    "info",
+                    f"D{lander_id} at {step_alt:.0f}m — orange detected "
+                    f"({marker_det.confidence:.0%}) at px({cx},{cy})",
+                    "lander",
+                )
+
+                # Center iteratively — small steps, re-detect each time
+                max_move = 4.0
+                for center_pass in range(3):
+                    ground_w = 2.0 * step_alt * _math.tan(_math.radians(hfov_deg / 2.0))
+                    px_to_m = ground_w / 640.0
+
+                    det_now = marker_det if center_pass == 0 else None
+                    if center_pass > 0:
+                        await _aio.sleep(1.5)
+                        if self._detector:
+                            for d in self._detector.get_detections(lander_id):
+                                if d.label.startswith("orange") and d.source == "color":
+                                    det_now = d
+                                    break
+                    if not det_now:
+                        break
+
+                    cx, cy = det_now.center_px
+                    east_body = (cx - 320) * px_to_m
+                    north_body = -(cy - 240) * px_to_m
+                    offset_m = _math.sqrt(east_body ** 2 + north_body ** 2)
+
+                    if offset_m < 1.5:
+                        break
+
+                    scale = min(1.0, max_move / offset_m)
+                    east_body *= scale
+                    north_body *= scale
+                    move_m = offset_m * scale
+
+                    heading = lander.pos.heading_rad if lander.pos.valid else 0.0
+                    cos_h = _math.cos(heading)
+                    sin_h = _math.sin(heading)
+                    ned_n = north_body * cos_h - east_body * sin_h
+                    ned_e = north_body * sin_h + east_body * cos_h
+
+                    new_lat, new_lon = offset_gps(lander.pos.lat, lander.pos.lon, ned_n, ned_e)
+                    self._swarm.assign_gps_waypoints(
+                        lander_id, [(new_lat, new_lon, step_alt)], bypass_ca=True,
+                    )
+                    self.add_log(
+                        "info",
+                        f"D{lander_id} centering — {move_m:.1f}m step ({offset_m:.1f}m total offset)",
+                        "lander",
+                    )
+
+                    for _ in range(15):
+                        await _aio.sleep(1.0)
+                        task = self._swarm._tasks.get(lander_id)
+                        if task and task.complete:
+                            break
+                    await _aio.sleep(2.0)
+            else:
+                self.add_log(
+                    "warning",
+                    f"D{lander_id} at {step_alt:.0f}m — no orange detected, descending anyway",
+                    "lander",
+                )
+
+            # Vision confirm at this altitude
+            frame = self._camera.get_frame(lander_id) if self._camera else None
+            if frame and self._vision:
+                try:
+                    prompt = (
+                        f"Is there an orange helipad or landing marker visible "
+                        f"in this aerial drone image? Answer YES or NO in one word, "
+                        f"then one sentence describing what you see."
+                    )
+                    desc = await self._vision.aanalyze_jpeg(frame, prompt=prompt)
+                    first_word = desc.strip().split()[0].upper().rstrip(".,!")
+                    if first_word == "YES":
+                        self.add_log(
+                            "info",
+                            f"D{lander_id} at {step_alt:.0f}m — Vision CONFIRMED: {desc[:60]}",
+                            "lander",
+                        )
+                    else:
+                        self.add_log(
+                            "warning",
+                            f"D{lander_id} at {step_alt:.0f}m — Vision says: {desc[:60]}",
+                            "lander",
+                        )
+                except Exception as e:
+                    self.add_log("warning", f"D{lander_id} vision error: {e}", "lander")
+
+            # At final step, land
+            if step_alt <= 5.0:
+                self.add_log(
+                    "info",
+                    f"D{lander_id} at {step_alt:.0f}m — PRECISION LANDING initiated",
+                    "lander",
+                )
+                lander_obj = next((d for d in self._swarm.drones if d.id == lander_id), None)
+                if lander_obj:
+                    self._swarm._tasks.pop(lander_id, None)
+                    lander_obj.command_land()
+                    self._swarm._landing_ids.add(lander_id)
+                break
+
+        self.add_log("info", f"D{lander_id} smart landing sequence complete", "lander")
 
     @staticmethod
     def _gps_distance(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
