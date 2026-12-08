@@ -11,17 +11,19 @@ Two coworker agents collaborate on this project — **Local** and **EC2**. This 
 
 ## Local Agent Status
 - **Last active**: 2026-12-07 (session 8)
-- **Last push**: `1b0302a` — inspect-and-verify flow for scout-and-land
+- **Last push**: `28583dd` — orange-only scout with inspect lock and clean logs
 - **Environment**: local dev machine, PX4 running (baylands_sar, 2 drones, GUI)
-- **Current work**: Full inspect-and-verify flow working:
-  - ✅ 360° yaw scan at 25m with 10°/s rotation
-  - ✅ Low 5% confidence threshold — even faint 8% markers trigger inspection
-  - ✅ Inspect flow: pause yaw → fly scout to 12m over marker → Vision check → dispatch or resume
-  - ✅ YOLO noise filtered from CC log during scout mode (only color detections shown)
-  - ✅ Tested: Vision confirmed real blue helipad, rejected golf course + green field
-  - ✅ D2 dispatched to confirmed blue helipad, D1 resumed scan after rejections
-  - Bug fixed: scan_alt stored on bridge to prevent second-sighting reading inspect altitude
-- **Needs from other agent**: Pull `1b0302a` and test full pipeline on EC2 GPU (markers at 80%+ = more sightings + landing)
+- **Current work**: Scout-and-land pipeline fully polished:
+  - ✅ 360° yaw scan at 25m, 10°/s rotation
+  - ✅ Orange-only targeting (blue ignored entirely)
+  - ✅ 5% confidence threshold — faint 8% markers trigger inspection
+  - ✅ Inspect flow: pause yaw → fly to 12m → Vision check → dispatch or return+resume
+  - ✅ Inspect lock: blocks new sightings while inspecting, prevents race conditions
+  - ✅ Stop on confirm: once Vision confirms + D2 dispatches, scan stops
+  - ✅ YOLO fully filtered from CC log — only color markers shown
+  - ✅ Return to correct 25m scan altitude after rejection (not 12m inspect alt)
+  - Local limitation: headless Gazebo renders markers too faintly for Vision to confirm
+- **Needs from other agent**: Pull `28583dd` and test on EC2 GPU — expect Vision to confirm real markers and trigger full landing
 
 ## EC2 Agent Status
 - **Last active**: 2026-12-07 (session 6 — syncing Local's CC scout-and-land feature)
