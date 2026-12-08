@@ -12,13 +12,18 @@ Last updated: 2026-12-07 (Day 10)
 
 ## Recent Changes
 
-### Dec 7 - CV Pipeline Resolution Fix (Day 10)
-- **Camera 640x480 native passthrough**: CameraManager was downscaling Gazebo's 640x480 to 480x360 — removed unnecessary resize. All CV modules now match native resolution
-- **YOLO detection tuned for altitude**: `imgsz=640` explicit, confidence threshold lowered to 0.3 (small objects at distance), `MIN_MARKER_AREA` reduced from 300 to 150px
-- **Visual follow/servo/scout updated**: All frame constants updated from 480x360 to 640x480, `MAX_CENTER_ERR_PX` scaled to 50
-- **Error bible rewritten**: Full project history from Day 1 (ArduPilot→PX4 switch) through Day 9, 13 sections, 35+ issues. EC2 issues linked to separate doc
-- **Canary implemented**: "Aegis" prefix on every response for session degradation detection
-- **Repo cleanup**: Removed redundant top-level `guides/` folder, consolidated into `docs/guides/`
+### Dec 7 - Day 10 Summary (Sessions 1-10)
+- **Baylands E2E: ALL 7/7 PASSED** on EC2 GPU (Session 6). Markers at z=0.25, 50cm tall cylinders, 15-40m from spawn.
+- **Smart D2 Lander** (Session 9): D2 flies to GPS at 20m then runs detect→center→vision→descend loop at each altitude step (20→15→10→5m→land). Confidence progression 10%→13%→27%→99%.
+- **360° Yaw Scan** (Session 8): Replaced lawnmower sweep. D1 climbs to 25m and rotates. Max area filter rejects water/terrain false positives.
+- **Scout-and-Land in CC** (Session 7): `area_search` activates ScoutCoordinator, D1 sweeps, color detect → Vision confirm → D2 dispatch. WebSocket logs stream events.
+- **Visual Servo Descent Fix** (Session 4): Accumulated `_descent_z` target, DESCENT_RATE 0.5→1.5 m/s. E2E: 9.6m→1.4m in 7 seconds.
+- **EC2 OOM Recovery** (Session 10): No swap via `start_px4_swarm.sh`. Fixed: 8GB swap + sshd OOM protection.
+- **YOLO verdict**: Useless at SAR altitude. Color detection (HSV) is the real signal. YOLO kept as whitelist only.
+- **Detection broadcast fix**: `run_coroutine_threadsafe` for cross-thread async calls to WebSocket.
+- **CV pipeline**: 640x480 native, YOLO confidence 0.3, `MIN_MARKER_AREA` 150px, MORPH_CLOSE for local rendering gaps.
+- **Auto-relocate** (Session 9): If D1 finishes 360° with no marker, flies 40m to new position (8-point expanding grid).
+- **Error bible**: 38+ issues documented across main + EC2 error bibles.
 
 ### Dec 6 - NLP Architecture Fix + 3 New Features (Day 9)
 - **NLP trig math fix**: Intent parser was generating its own cos/sin waypoint math instead of using PathPlanner — now emits intent-only, delegates geometry to PathPlanner

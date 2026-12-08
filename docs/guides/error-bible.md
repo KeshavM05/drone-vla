@@ -660,6 +660,43 @@ Longer-term: increase retry delay or add a `gz topic -l | grep -q imager` guard 
 
 ---
 
+### EC2 OOM Freeze When Using start_px4_swarm.sh (Day 10)
+
+**Symptom:** EC2 instance becomes completely unresponsive. SSH hangs, no new connections accepted. Instance must be rebooted via AWS console/CLI.
+
+**Root cause:** `start_px4_swarm.sh` does not create swap space. Only `ec2_launch.sh` sets up 8GB swap. When PX4 + Gazebo + camera bridges + Command Center (with YOLO) run on the g5.4xlarge (64GB), memory can spike past physical RAM with no swap as a buffer. The OOM killer takes out sshd, making the box unreachable.
+
+**Fix:** Always create swap before running PX4+Gazebo on EC2:
+```bash
+sudo fallocate -l 8G /swapfile && sudo chmod 600 /swapfile
+sudo mkswap /swapfile && sudo swapon /swapfile
+echo -1000 | sudo tee /proc/$(pgrep -o sshd)/oom_score_adj
+```
+
+**Prevention:** Protect sshd from OOM killer so you can always SSH in to diagnose. Swap is not persistent across reboots — must be re-created each time (or add to `/etc/fstab`).
+
+---
+
+### Detection Log Broadcast Silently Fails From Detector Thread (Day 10)
+
+**Symptom:** Detection events (YOLO/color) fire in the detector thread but never appear in Command Center WebSocket logs. No error visible.
+
+**Root cause:** `SwarmBridge.add_log()` called `asyncio.ensure_future(self._broadcast(...))` from the detector's background thread. `ensure_future` requires the calling thread to have a running event loop — the detector thread has none. The coroutine is created but never awaited, producing a silent `RuntimeWarning`.
+
+**Fix:** Store the main event loop reference (`self._loop = asyncio.get_running_loop()` in FastAPI startup), then use `asyncio.run_coroutine_threadsafe(coro, self._loop)` from the detector thread.
+
+---
+
+### YOLO Useless at SAR Altitude (Day 10)
+
+**Symptom:** YOLO detects "person" on trees, "cow" on terrain features at 15-20m altitude. No useful SAR detections.
+
+**Root cause:** YOLOv8n trained on COCO is not useful for small colored markers from aerial perspective. At 15-20m with 640x480 camera, markers are <50px and terrain textures trigger false positives for organic classes.
+
+**Decision:** YOLO whitelist kept for edge cases but color detection (HSV) is the real signal for marker detection. Pipeline: color detect → Claude Vision confirmation → land.
+
+---
+
 ## Quick Reference: Diagnostic Order
 
 When something's broken, check in this order:

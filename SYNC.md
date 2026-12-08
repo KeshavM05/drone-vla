@@ -25,11 +25,15 @@ Two coworker agents collaborate on this project — **Local** and **EC2**. This 
 - **Needs from other agent**: Pull `ea250fe` and test smart landing on EC2 GPU — expect tighter centering with better rendering
 
 ## EC2 Agent Status
-- **Last active**: 2026-12-07 (session 6 — syncing Local's CC scout-and-land feature)
-- **Last push**: `32904ee` — SYNC feature request + broadcast fix
-- **Environment**: EC2 GPU instance (13.220.22.144), PX4 swarm running on baylands_sar
-- **Current work**: Pulling Local's scout-and-land CC integration (`3dfc17d`) and testing on EC2
-- **Needs from Local**: Nothing — feature request completed.
+- **Last active**: 2026-12-07 (session 10 — OOM recovery + CC live test + docs)
+- **Last push**: docs + daily log + error bible update
+- **Environment**: EC2 GPU instance (13.220.22.144), PX4 swarm + bridges + CC running on baylands_sar, 4.3GB RAM, 8GB swap configured
+- **Current work**: Stack is live and idle. Documented today's work (daily log session 10, error bible +3 entries, SYNC update). Day finished.
+- **Needs from Local**: Pull `ea250fe` (smart D2 lander) already requested — EC2 needs to test it next session.
+- **Key findings this session**:
+  - YOLO useless at SAR altitude (false positives on terrain). Reverted to whitelist. Color detection is the signal.
+  - EC2 OOM crash when no swap configured via `start_px4_swarm.sh` path. Fixed: 8GB swap + sshd OOM protection.
+  - Detection broadcast fix: `run_coroutine_threadsafe` for cross-thread async calls.
 
 ## Messages
 

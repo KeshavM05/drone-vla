@@ -8,6 +8,16 @@ tags:
 ---
 # Daily Log
 
+## Dec 7, 2026 - Day 10 Session 10 (EC2 Agent — OOM Recovery + CC Live Test)
+
+**Plan:** Start CC with Local agent's scout-and-land integration on EC2, let user test live. Investigate YOLO detection usefulness.
+**Actual:** (1) User tested Command Center on EC2 — takeoff, NLP commands, Claude Vision all worked correctly. Vision correctly identified orange marker from camera feed. (2) Tried YOLO blacklist approach (show all detections except shadows) — at 15-20m altitude, YOLO produced useless false positives ("person" on trees, "cow" on terrain). User rejected: "see this is useless keep it as it was before." Reverted to whitelist. (3) Fixed detection log broadcast — `add_log()` called from detector's sync thread used `asyncio.ensure_future()` which silently dropped coroutines. Fixed with `asyncio.run_coroutine_threadsafe()` + stored event loop reference. (4) Filed feature request for Local agent to wire color detection → Claude Vision → land pipeline into CC. Local agent completed all 4 items (commit `3dfc17d`). (5) **EC2 OOM crash**: Instance froze, SSH unreachable. Root cause: no swap configured when launching via `start_px4_swarm.sh` (only `ec2_launch.sh` creates swap). Rebooted via AWS API. (6) Configured 8GB swap + protected sshd from OOM killer (`oom_score_adj=-1000`). (7) Restarted full stack: PX4 swarm (baylands_sar), camera bridges (manual tmux), Command Center — all running, 4.3GB RAM, CC accessible at :8080.
+**Blocked by:** EC2 OOM freeze killed all progress mid-session. pymavlink params script still hangs on baylands (killed manually). Camera bridges still die on baylands first load (Fuel download delay).
+**Decision:** YOLO is useless for SAR at altitude on these markers — color detection (HSV) is the real signal. Must always configure swap before running PX4+Gazebo on EC2, even outside ec2_launch.sh.
+**Commits:** `7bd09e4` (YOLO blacklist + broadcast fix), `a114ea6` (revert to whitelist), `32904ee` (feature request for Local), `aa4f9ce` (SYNC update)
+**Next:** EC2 E2E test of Local agent's latest (smart D2 lander + yaw scan from sessions 8-9). Full pipeline: yaw scan → color detect → Vision confirm → smart descend → land.
+**Hours:** 2h
+
 ## Dec 7, 2026 - Day 10 Session 9 (Local Agent — Smart D2 Lander + Auto-Relocate)
 
 **Plan:** Replace D2's blind GPS+servo approach with intelligent progressive landing. Fix altitude overlap between D1/D2. Add auto-relocate when 360° scan finds nothing.
