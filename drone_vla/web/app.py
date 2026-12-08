@@ -46,6 +46,8 @@ class SwarmBridge:
         self._max_logs = 500
         self._ws_clients: set[WebSocket] = set()
         self._loop: asyncio.AbstractEventLoop | None = None
+        self._inspecting = False
+        self._scan_alt = 25.0
 
     def set_swarm_manager(self, swarm):
         self._swarm = swarm
@@ -386,6 +388,11 @@ class SwarmBridge:
         """Inspect-and-verify: pause yaw → fly closer → Vision confirm → dispatch or resume."""
         import asyncio as _aio
 
+        if self._inspecting:
+            self.add_log("info", f"Skipping {sighting.color} sighting — already inspecting", "scout")
+            return
+
+        self._inspecting = True
         scout_id = self._swarm.scout.scout_id if self._swarm.scout else 1
         saved_rotate = self._swarm._yaw_rotate.pop(scout_id, None)
         scout_drone = next((d for d in self._swarm.drones if d.id == scout_id), None)
@@ -394,78 +401,84 @@ class SwarmBridge:
         scan_alt = getattr(self, '_scan_alt', 25.0)
 
         async def _inspect_and_verify():
-            if not self._camera or not self._vision:
-                self._swarm._dispatch_lander(sighting)
-                return
-
-            self.add_log(
-                "info",
-                f"Inspecting {sighting.color} sighting — flying D{scout_id} closer...",
-                "scout",
-            )
-
-            inspect_alt = 12.0
-            self._swarm._hold_alt[scout_id] = -inspect_alt
-            self._swarm.assign_gps_waypoints(
-                scout_id,
-                [(sighting.lat, sighting.lon, inspect_alt)],
-                bypass_ca=True,
-            )
-
-            for _ in range(60):
-                await _aio.sleep(1.0)
-                task = self._swarm._tasks.get(scout_id)
-                if task and task.complete:
-                    break
-
-            await _aio.sleep(2.0)
-
-            frame = self._camera.get_frame(scout_id) if self._camera else None
-            if not frame:
-                self.add_log("warning", "No camera frame at inspection point, dispatching anyway", "scout")
-                self._swarm._dispatch_lander(sighting)
-                return
-
-            self.add_log(
-                "info",
-                f"At inspection point — asking Claude Vision about {sighting.color} marker...",
-                "scout",
-            )
             try:
-                prompt = (
-                    f"Is there a {sighting.color} helipad or landing marker visible "
-                    f"in this aerial drone image? Answer YES or NO in one word, "
-                    f"then one sentence describing what you see."
+                if not self._camera or not self._vision:
+                    self._swarm._dispatch_lander(sighting)
+                    return
+
+                self.add_log(
+                    "info",
+                    f"Inspecting {sighting.color} sighting — flying D{scout_id} closer...",
+                    "scout",
                 )
-                description = await self._vision.aanalyze_jpeg(frame, prompt=prompt)
-                first_word = description.strip().split()[0].upper().rstrip(".,!")
-                if first_word == "YES":
+
+                inspect_alt = 12.0
+                self._swarm._hold_alt[scout_id] = -inspect_alt
+                self._swarm.assign_gps_waypoints(
+                    scout_id,
+                    [(sighting.lat, sighting.lon, inspect_alt)],
+                    bypass_ca=True,
+                )
+
+                for _ in range(60):
+                    await _aio.sleep(1.0)
+                    task = self._swarm._tasks.get(scout_id)
+                    if task and task.complete:
+                        break
+
+                await _aio.sleep(2.0)
+
+                frame = self._camera.get_frame(scout_id) if self._camera else None
+                if not frame:
+                    self.add_log("warning", "No camera frame at inspection point, dispatching anyway", "scout")
+                    self._swarm._dispatch_lander(sighting)
+                    return
+
+                self.add_log(
+                    "info",
+                    f"At inspection point — asking Claude Vision about {sighting.color} marker...",
+                    "scout",
+                )
+                try:
+                    prompt = (
+                        f"Is there a {sighting.color} helipad or landing marker visible "
+                        f"in this aerial drone image? Answer YES or NO in one word, "
+                        f"then one sentence describing what you see."
+                    )
+                    description = await self._vision.aanalyze_jpeg(frame, prompt=prompt)
+                    first_word = description.strip().split()[0].upper().rstrip(".,!")
+                    if first_word == "YES":
+                        self.add_log(
+                            "info",
+                            f"Vision CONFIRMED: {sighting.color} helipad — {description[:80]}",
+                            "scout",
+                        )
+                        self._swarm._yaw_rotate.pop(scout_id, None)
+                        self._swarm._dispatch_lander(sighting)
+                        self.add_log("info", "Scan complete — lander dispatched, scout standing by", "scout")
+                    else:
+                        self.add_log(
+                            "warning",
+                            f"Vision REJECTED — {description[:80]}",
+                            "scout",
+                        )
+                        await self._return_and_resume_scan(
+                            scout_id, origin_lat, origin_lon, scan_alt, saved_rotate
+                        )
+                except Exception as e:
                     self.add_log(
-                        "info",
-                        f"Vision CONFIRMED: {sighting.color} helipad — {description[:80]}",
+                        "warning",
+                        f"Vision check failed ({e}), dispatching anyway",
                         "scout",
                     )
                     self._swarm._dispatch_lander(sighting)
-                else:
-                    self.add_log(
-                        "warning",
-                        f"Vision REJECTED — {description[:80]}",
-                        "scout",
-                    )
-                    await self._return_and_resume_scan(
-                        scout_id, origin_lat, origin_lon, scan_alt, saved_rotate
-                    )
-            except Exception as e:
-                self.add_log(
-                    "warning",
-                    f"Vision check failed ({e}), dispatching anyway",
-                    "scout",
-                )
-                self._swarm._dispatch_lander(sighting)
+            finally:
+                self._inspecting = False
 
         if self._loop and self._loop.is_running():
             _aio.run_coroutine_threadsafe(_inspect_and_verify(), self._loop)
         else:
+            self._inspecting = False
             self._swarm._dispatch_lander(sighting)
 
     async def _return_and_resume_scan(self, scout_id, origin_lat, origin_lon, scan_alt, saved_rotate):

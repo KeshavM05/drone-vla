@@ -91,7 +91,7 @@ class ScoutCoordinator:
             if det.source != "color":
                 continue
             color = det.label.split("_")[0]
-            if color not in ("orange", "blue"):
+            if color != "orange":
                 continue
             if det.confidence < 0.05:
                 continue
