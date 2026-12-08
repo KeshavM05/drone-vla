@@ -471,8 +471,9 @@ class SwarmBridge:
                         self._swarm._yaw_rotate.pop(scout_id, None)
                         self._scan_active = False
                         self._swarm._dispatch_lander(sighting)
-                        self.add_log("info", "Scan complete — lander dispatched, smart approach starting", "scout")
-                        _aio.ensure_future(self._smart_lander_approach(sighting))
+                        lander_id = self._swarm.scout.lander_id if self._swarm.scout else 2
+                        self._swarm._pending_servos[lander_id] = sighting.color.split("_")[0]
+                        self.add_log("info", f"Scan complete — lander dispatched, visual servo armed for {sighting.color}", "scout")
                     else:
                         self.add_log(
                             "warning",
@@ -489,7 +490,8 @@ class SwarmBridge:
                         "scout",
                     )
                     self._swarm._dispatch_lander(sighting)
-                    _aio.ensure_future(self._smart_lander_approach(sighting))
+                    lander_id = self._swarm.scout.lander_id if self._swarm.scout else 2
+                    self._swarm._pending_servos[lander_id] = sighting.color.split("_")[0]
             finally:
                 self._inspecting = False
 
@@ -498,9 +500,8 @@ class SwarmBridge:
         else:
             self._inspecting = False
             self._swarm._dispatch_lander(sighting)
-            if self._loop and self._loop.is_running():
-                import asyncio as _aio2
-                _aio2.run_coroutine_threadsafe(self._smart_lander_approach(sighting), self._loop)
+            lander_id = self._swarm.scout.lander_id if self._swarm.scout else 2
+            self._swarm._pending_servos[lander_id] = sighting.color.split("_")[0]
 
     async def _return_and_resume_scan(self, scout_id, scan_alt, saved_rotate):
         """Climb scout back to scan altitude and resume yaw rotation."""

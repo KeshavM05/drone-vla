@@ -306,7 +306,7 @@ class SwarmManager(Node):
 
         self.assign_gps_waypoints(
             self.scout.lander_id,
-            [(sighting.lat, sighting.lon, 20.0)],
+            [(sighting.lat, sighting.lon, 10.0)],
             bypass_ca=True,
         )
 
@@ -314,7 +314,7 @@ class SwarmManager(Node):
         self.get_logger().info(
             f"Lander (drone {self.scout.lander_id}) dispatched to "
             f"{sighting.color} helipad at ({sighting.lat:.6f}, {sighting.lon:.6f}) "
-            f"— approach at 20m, then smart detect→center→descend"
+            f"— approach at 10m, visual servo will center + land"
         )
         if self._scout_event_cb:
             self._scout_event_cb("dispatch", sighting)
