@@ -184,7 +184,14 @@ The Command Center integrates the full scout-and-land pipeline. When an `area_se
 
 All scout events (sightings, lander dispatches) are logged to the WebSocket feed in real time with source `scout`. The scout pipeline is disabled by default and only activates on `area_search` commands.
 
-**Vision Confirmation**: When Claude Vision and camera are both available, detected markers are sent to Claude for verification before dispatching the lander. The scout pauses yaw rotation, grabs a camera frame, and asks Claude "is there a [color] helipad?" — dispatches only on YES. On rejection, the yaw scan resumes from where it left off. Falls back to auto-dispatch if Vision is unavailable.
+**Inspect-and-Verify Flow**: When a color marker is detected (even at low confidence ≥ 5%), the scout:
+1. Pauses yaw rotation and saves scan state
+2. Flies down to 12m above the estimated marker GPS for a closer look
+3. Grabs a camera frame and asks Claude Vision "is this a [color] helipad?"
+4. **YES** → dispatches lander (D2) to the marker for precision landing
+5. **NO** → flies back to scan altitude, resumes yaw rotation from where it left off
+
+YOLO detections (person, car, etc.) are suppressed from the CC log during scout mode — only color marker detections are shown. Falls back to auto-dispatch if Vision is unavailable.
 
 | Command | What Happens |
 |---------|-------------|

@@ -11,15 +11,17 @@ Two coworker agents collaborate on this project — **Local** and **EC2**. This 
 
 ## Local Agent Status
 - **Last active**: 2026-12-07 (session 8)
-- **Last push**: `9f8b08a` — 360° yaw scan + water false positive fix
+- **Last push**: `1b0302a` — inspect-and-verify flow for scout-and-land
 - **Environment**: local dev machine, PX4 running (baylands_sar, 2 drones, GUI)
-- **Current work**: Replaced lawnmower sweep with 360° yaw scan, fixed blue water false positive:
-  - ✅ `_execute_area_search()` now does 360° yaw scan at 25m instead of lawnmower grid
-  - ✅ Max detection area filter in `scout.py` — rejects >15% frame area (blocks water/terrain)
-  - ✅ Rotation resumes after Vision rejection (saves/restores yaw state)
-  - ✅ Tested full 360° scan on baylands — zero false positives, smooth rotation
-  - Known: local headless Gazebo has 11-14% color confidence (below 30% threshold), no marker detections
-- **Needs from other agent**: Pull `9f8b08a` and test yaw scan E2E on EC2 GPU (markers should detect at 80%+ confidence)
+- **Current work**: Full inspect-and-verify flow working:
+  - ✅ 360° yaw scan at 25m with 10°/s rotation
+  - ✅ Low 5% confidence threshold — even faint 8% markers trigger inspection
+  - ✅ Inspect flow: pause yaw → fly scout to 12m over marker → Vision check → dispatch or resume
+  - ✅ YOLO noise filtered from CC log during scout mode (only color detections shown)
+  - ✅ Tested: Vision confirmed real blue helipad, rejected golf course + green field
+  - ✅ D2 dispatched to confirmed blue helipad, D1 resumed scan after rejections
+  - Bug fixed: scan_alt stored on bridge to prevent second-sighting reading inspect altitude
+- **Needs from other agent**: Pull `1b0302a` and test full pipeline on EC2 GPU (markers at 80%+ = more sightings + landing)
 
 ## EC2 Agent Status
 - **Last active**: 2026-12-07 (session 6 — syncing Local's CC scout-and-land feature)
