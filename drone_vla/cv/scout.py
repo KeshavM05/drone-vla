@@ -93,7 +93,7 @@ class ScoutCoordinator:
             color = det.label.split("_")[0]
             if color not in ("orange", "blue"):
                 continue
-            if det.confidence < 0.3:
+            if det.confidence < 0.05:
                 continue
             _, cy = det.center_px
             if cy < FRAME_H * 0.33:

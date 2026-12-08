@@ -342,6 +342,7 @@ class SwarmBridge:
         if self._vision and self._camera:
             self._swarm.on_scout_confirm(self._handle_scout_confirm)
 
+        self._scan_alt = scan_alt
         self._swarm._hold_alt[scout_id] = -scan_alt
         self._swarm.command_yaw_rotate(scout_id, 360.0, rate_dps=10.0)
 
@@ -382,21 +383,52 @@ class SwarmBridge:
             )
 
     def _handle_scout_confirm(self, sighting):
-        """Vision-confirm a scout sighting before dispatching lander."""
+        """Inspect-and-verify: pause yaw → fly closer → Vision confirm → dispatch or resume."""
         import asyncio as _aio
 
         scout_id = self._swarm.scout.scout_id if self._swarm.scout else 1
         saved_rotate = self._swarm._yaw_rotate.pop(scout_id, None)
+        scout_drone = next((d for d in self._swarm.drones if d.id == scout_id), None)
+        origin_lat = scout_drone.pos.lat if scout_drone else None
+        origin_lon = scout_drone.pos.lon if scout_drone else None
+        scan_alt = getattr(self, '_scan_alt', 25.0)
 
-        async def _confirm():
-            frame = self._camera.get_frame(scout_id) if self._camera else None
-            if not frame or not self._vision:
+        async def _inspect_and_verify():
+            if not self._camera or not self._vision:
                 self._swarm._dispatch_lander(sighting)
                 return
 
             self.add_log(
                 "info",
-                f"Verifying {sighting.color} sighting via Claude Vision...",
+                f"Inspecting {sighting.color} sighting — flying D{scout_id} closer...",
+                "scout",
+            )
+
+            inspect_alt = 12.0
+            self._swarm._hold_alt[scout_id] = -inspect_alt
+            self._swarm.assign_gps_waypoints(
+                scout_id,
+                [(sighting.lat, sighting.lon, inspect_alt)],
+                bypass_ca=True,
+            )
+
+            for _ in range(60):
+                await _aio.sleep(1.0)
+                task = self._swarm._tasks.get(scout_id)
+                if task and task.complete:
+                    break
+
+            await _aio.sleep(2.0)
+
+            frame = self._camera.get_frame(scout_id) if self._camera else None
+            if not frame:
+                self.add_log("warning", "No camera frame at inspection point, dispatching anyway", "scout")
+                self._swarm._dispatch_lander(sighting)
+                return
+
+            self.add_log(
+                "info",
+                f"At inspection point — asking Claude Vision about {sighting.color} marker...",
                 "scout",
             )
             try:
@@ -417,12 +449,12 @@ class SwarmBridge:
                 else:
                     self.add_log(
                         "warning",
-                        f"Vision REJECTED sighting — {description[:80]}",
+                        f"Vision REJECTED — {description[:80]}",
                         "scout",
                     )
-                    if saved_rotate and scout_id not in self._swarm._yaw_rotate:
-                        self._swarm._yaw_rotate[scout_id] = saved_rotate
-                        self.add_log("info", "Resuming yaw scan after rejection", "scout")
+                    await self._return_and_resume_scan(
+                        scout_id, origin_lat, origin_lon, scan_alt, saved_rotate
+                    )
             except Exception as e:
                 self.add_log(
                     "warning",
@@ -432,9 +464,31 @@ class SwarmBridge:
                 self._swarm._dispatch_lander(sighting)
 
         if self._loop and self._loop.is_running():
-            _aio.run_coroutine_threadsafe(_confirm(), self._loop)
+            _aio.run_coroutine_threadsafe(_inspect_and_verify(), self._loop)
         else:
             self._swarm._dispatch_lander(sighting)
+
+    async def _return_and_resume_scan(self, scout_id, origin_lat, origin_lon, scan_alt, saved_rotate):
+        """Fly scout back to scan position and resume yaw rotation."""
+        import asyncio as _aio
+
+        self.add_log("info", f"Returning D{scout_id} to scan altitude ({scan_alt:.0f}m)...", "scout")
+        self._swarm._hold_alt[scout_id] = -scan_alt
+        if origin_lat and origin_lon:
+            self._swarm.assign_gps_waypoints(
+                scout_id,
+                [(origin_lat, origin_lon, scan_alt)],
+                bypass_ca=True,
+            )
+            for _ in range(60):
+                await _aio.sleep(1.0)
+                task = self._swarm._tasks.get(scout_id)
+                if task and task.complete:
+                    break
+
+        if saved_rotate and scout_id not in self._swarm._yaw_rotate:
+            self._swarm._yaw_rotate[scout_id] = saved_rotate
+            self.add_log("info", "Resuming yaw scan after rejection", "scout")
 
     @staticmethod
     def _gps_distance(lat1: float, lon1: float, lat2: float, lon2: float) -> float:

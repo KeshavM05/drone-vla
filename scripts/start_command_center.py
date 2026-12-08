@@ -112,14 +112,17 @@ def start_live_mode(config, num_drones=2, camera_topics=None):
             color_markers=config.detection.color_markers,
         )
         detector.set_camera(cam)
-        detector.on_detection(
-            lambda did, dets: bridge.add_log(
-                "warning",
-                f"DETECTION on drone {did}: "
-                + ", ".join(f"{d.label} ({d.confidence:.0%})" for d in dets),
-                "cv",
-            )
-        )
+        def _log_detections(did, dets):
+            if bridge._swarm and bridge._swarm.scout:
+                dets = [d for d in dets if d.source == "color"]
+            if dets:
+                bridge.add_log(
+                    "warning",
+                    f"DETECTION on drone {did}: "
+                    + ", ".join(f"{d.label} ({d.confidence:.0%})" for d in dets),
+                    "cv",
+                )
+        detector.on_detection(_log_detections)
         detector.start()
         bridge.set_detector(detector)
         swarm.set_detector(detector)
