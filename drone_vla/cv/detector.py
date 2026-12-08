@@ -106,7 +106,6 @@ class DetectionManager:
             logger.error("Failed to load YOLO model: %s", e)
 
     def _loop(self):
-        self._load_model()
         while self._running:
             if not self._camera:
                 time.sleep(1)
@@ -119,13 +118,6 @@ class DetectionManager:
                     continue
 
                 dets: list[Detection] = []
-
-                if self._model:
-                    try:
-                        dets.extend(self._run_yolo(raw))
-                    except Exception as e:
-                        logger.error("YOLO inference failed: %s", e)
-                        self._model = None
 
                 if self._color_markers:
                     dets.extend(self._detect_colors(raw))

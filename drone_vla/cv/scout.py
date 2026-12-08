@@ -29,6 +29,7 @@ class MarkerSighting:
     confidence: float
     scout_drone_id: int
     timestamp: float = 0.0
+    center_px: tuple[int, int] = (0, 0)
 
 
 @dataclass
@@ -121,6 +122,7 @@ class ScoutCoordinator:
                 confidence=det.confidence,
                 scout_drone_id=self.scout_id,
                 timestamp=timestamp,
+                center_px=det.center_px,
             )
             self.sightings.append(sighting)
             new_sightings.append(sighting)
