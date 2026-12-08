@@ -165,7 +165,7 @@ The world name in the SDF (`<world name="sar_village">`) must match the `PX4_GZ_
 | Command | What Happens |
 |---------|-------------|
 | "all drones take off" | Arms all drones, climbs to altitude layers |
-| "drone 1 search 20m radius" | Lawnmower sweep centered on drone 1's current position |
+| "drone 1 search 20m radius" | 360° yaw scan centered on drone 1's current position |
 | "drone 1 land" | Only drone 1 lands (others keep flying) |
 | "stop" / "hover" | Drone holds current position |
 | "drone 2 inspect the warehouse" | Orbital inspection of warehouse area |
@@ -177,18 +177,18 @@ The world name in the SDF (`<world name="sar_village">`) must match the `PX4_GZ_
 The Command Center integrates the full scout-and-land pipeline. When an `area_search` command is issued (e.g. "search the area for survivors"), the system:
 
 1. **Activates ScoutCoordinator** — creates a fresh scout instance (clears prior sightings)
-2. **Assigns sweep waypoints** to drone 1 (scout, 45° camera) via the path planner
+2. **Starts 360° yaw scan** — drone 1 (scout, 45° camera) climbs to 25m and rotates at 10°/s
 3. **Drone 2 stays on standby** — the lander waits for a marker detection
-4. **Auto-dispatch on detection** — when the scout's color detector spots an orange/blue helipad, it estimates the marker's GPS and dispatches the lander
+4. **Auto-dispatch on detection** — when the scout's color detector spots an orange/blue helipad (filtered: >15% frame area rejected as water/terrain), it estimates the marker's GPS and dispatches the lander
 5. **Precision landing** — the lander approaches at 25m, descends to 8m, then visual servo guides it onto the marker
 
 All scout events (sightings, lander dispatches) are logged to the WebSocket feed in real time with source `scout`. The scout pipeline is disabled by default and only activates on `area_search` commands.
 
-**Vision Confirmation**: When Claude Vision and camera are both available, detected markers are sent to Claude for verification before dispatching the lander. The scout grabs a camera frame and asks Claude "is there a [color] helipad?" — dispatches only on YES, logs rejection otherwise. Falls back to auto-dispatch if Vision is unavailable.
+**Vision Confirmation**: When Claude Vision and camera are both available, detected markers are sent to Claude for verification before dispatching the lander. The scout pauses yaw rotation, grabs a camera frame, and asks Claude "is there a [color] helipad?" — dispatches only on YES. On rejection, the yaw scan resumes from where it left off. Falls back to auto-dispatch if Vision is unavailable.
 
 | Command | What Happens |
 |---------|-------------|
-| "search the area for survivors" | D1 sweeps grid, D2 auto-lands on detected markers |
+| "search the area for survivors" | D1 does 360° yaw scan at 25m, D2 auto-lands on detected markers |
 | "scan the area" | Same scout-and-land pipeline |
 
 ### New Commands (Day 7)

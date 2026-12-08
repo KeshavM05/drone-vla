@@ -8,6 +8,16 @@ tags:
 ---
 # Daily Log
 
+## Dec 7, 2026 - Day 10 Session 8 (Local Agent — Yaw Scan + Water False Positive Fix)
+
+**Plan:** Fix blue water false positive that matched HSV blue at 99%, replace lawnmower sweep with 360° yaw scan, fix rotation-resume after Vision rejection.
+**Actual:** (1) Replaced lawnmower sweep with 360° yaw scan in `_execute_area_search()` — D1 climbs to 25m and rotates at 10°/s. (2) Added max detection area filter in `scout.py` — rejects color detections covering >15% of frame area (catches water/terrain, not small markers). (3) Fixed rotation-resume after Vision rejection — saves yaw rotation state before stopping for Vision check, restores it on rejection so scan continues. (4) Tested full 360° scan on baylands_sar — zero false positives, smooth rotation, blue bay correctly filtered. No real marker detections on local (expected: headless Gazebo color confidence 11-14%, below 30% threshold).
+**Blocked by:** Local headless Gazebo renders color markers at too low confidence for detection. EC2 GPU needed for full E2E.
+**Decision:** Yaw scan over lawnmower — simpler, faster, avoids tree collision issues, works for the demo scenario where markers are within visual range.
+**Commits:** `9f8b08a` (yaw scan + area filter + rotation resume)
+**Next:** EC2 agent pulls and tests with GPU rendering for full detection confidence.
+**Hours:** 1h
+
 ## Dec 7, 2026 - Day 10 Session 7 (Local Agent — Scout-and-Land in Command Center)
 
 **Plan:** Wire scout-and-land pipeline into Command Center per EC2 agent's feature request. Also fix takeoff altitude, yaw rotation, and CA hold-alt issues from prior session.
