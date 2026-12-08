@@ -98,6 +98,11 @@ class ScoutCoordinator:
             _, cy = det.center_px
             if cy < FRAME_H * 0.33:
                 continue
+            # Reject detections covering >15% of frame (water/terrain, not a small marker)
+            x1, y1, x2, y2 = det.bbox
+            det_area = (x2 - x1) * (y2 - y1)
+            if det_area > FRAME_W * FRAME_H * 0.15:
+                continue
 
             gps = self.estimate_marker_gps(
                 det, drone_lat, drone_lon, drone_alt_agl, drone_heading_rad

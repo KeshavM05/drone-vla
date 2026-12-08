@@ -325,15 +325,11 @@ class SwarmBridge:
             return {"type": "scene_analysis", "error": str(e)}
 
     async def _execute_area_search(self, cmd: MissionCommand) -> dict:
-        """Scout sweep: drone 1 sweeps the polygon, drone 2 on standby for auto-landing."""
-        from drone_vla.orchestrator.path_planner import plan_area_search
+        """Scout scan: D1 climbs high, 360° yaw scan with 45° camera, D2 on standby."""
         from drone_vla.cv.scout import ScoutCoordinator
 
         scout_id = 1
-
-        if not cmd.search_polygon or len(cmd.search_polygon) < 3:
-            self.add_log("warning", "AREA_SEARCH: no valid search polygon", "executor")
-            return {"type": "area_search", "error": "no search polygon"}
+        scan_alt = cmd.altitude_agl_m or 25.0
 
         if self._swarm.scout is None:
             self._swarm.scout = ScoutCoordinator(scout_id=1, lander_id=2)
@@ -346,24 +342,15 @@ class SwarmBridge:
         if self._vision and self._camera:
             self._swarm.on_scout_confirm(self._handle_scout_confirm)
 
-        alt = cmd.altitude_agl_m or 15.0
-        paths = plan_area_search(cmd.search_polygon, 1, alt, cmd.overlap_pct or 20.0)
+        self._swarm._hold_alt[scout_id] = -scan_alt
+        self._swarm.command_yaw_rotate(scout_id, 360.0, rate_dps=10.0)
 
-        if not paths or not paths[0]:
-            self.add_log("warning", "AREA_SEARCH: path planner returned no waypoints", "executor")
-            return {"type": "area_search", "error": "no waypoints planned"}
-
-        gps_wps = [(wp.lat, wp.lon, wp.alt_m) for wp in paths[0]]
-        self._swarm._hold_alt[scout_id] = -alt
-        self._swarm.assign_gps_waypoints(scout_id, gps_wps)
-
-        n_wps = len(gps_wps)
+        vision_mode = "Vision-confirmed" if (self._vision and self._camera) else "auto"
         self.add_log(
             "info",
-            f"SCOUT SWEEP: D{scout_id} → {n_wps} waypoints at {alt:.0f}m, D2 on standby",
+            f"SCOUT SCAN: D{scout_id} → {scan_alt:.0f}m, 360° yaw scan, D2 on standby",
             "scout",
         )
-        vision_mode = "Vision-confirmed" if (self._vision and self._camera) else "auto"
         self.add_log(
             "info",
             f"Scout-and-land pipeline ACTIVE — {vision_mode} dispatch",
@@ -373,8 +360,7 @@ class SwarmBridge:
         return {
             "type": "area_search",
             "scout_drone": scout_id,
-            "waypoints": n_wps,
-            "altitude_m": alt,
+            "scan_altitude_m": scan_alt,
             "scout_active": True,
         }
 
@@ -399,8 +385,10 @@ class SwarmBridge:
         """Vision-confirm a scout sighting before dispatching lander."""
         import asyncio as _aio
 
+        scout_id = self._swarm.scout.scout_id if self._swarm.scout else 1
+        saved_rotate = self._swarm._yaw_rotate.pop(scout_id, None)
+
         async def _confirm():
-            scout_id = self._swarm.scout.scout_id if self._swarm.scout else 1
             frame = self._camera.get_frame(scout_id) if self._camera else None
             if not frame or not self._vision:
                 self._swarm._dispatch_lander(sighting)
@@ -432,6 +420,9 @@ class SwarmBridge:
                         f"Vision REJECTED sighting — {description[:80]}",
                         "scout",
                     )
+                    if saved_rotate and scout_id not in self._swarm._yaw_rotate:
+                        self._swarm._yaw_rotate[scout_id] = saved_rotate
+                        self.add_log("info", "Resuming yaw scan after rejection", "scout")
             except Exception as e:
                 self.add_log(
                     "warning",
