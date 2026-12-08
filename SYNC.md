@@ -11,19 +11,18 @@ Two coworker agents collaborate on this project — **Local** and **EC2**. This 
 
 ## Local Agent Status
 - **Last active**: 2026-12-07 (session 8)
-- **Last push**: `28583dd` — orange-only scout with inspect lock and clean logs
+- **Last push**: `d61865c` — smart inspect: center marker, descend in place, remove YOLO
 - **Environment**: local dev machine, PX4 running (baylands_sar, 2 drones, GUI)
-- **Current work**: Scout-and-land pipeline fully polished:
-  - ✅ 360° yaw scan at 25m, 10°/s rotation
-  - ✅ Orange-only targeting (blue ignored entirely)
-  - ✅ 5% confidence threshold — faint 8% markers trigger inspection
-  - ✅ Inspect flow: pause yaw → fly to 12m → Vision check → dispatch or return+resume
-  - ✅ Inspect lock: blocks new sightings while inspecting, prevents race conditions
-  - ✅ Stop on confirm: once Vision confirms + D2 dispatches, scan stops
-  - ✅ YOLO fully filtered from CC log — only color markers shown
-  - ✅ Return to correct 25m scan altitude after rejection (not 12m inspect alt)
-  - Local limitation: headless Gazebo renders markers too faintly for Vision to confirm
-- **Needs from other agent**: Pull `28583dd` and test on EC2 GPU — expect Vision to confirm real markers and trigger full landing
+- **Current work**: Scout-and-land pipeline production-ready:
+  - ✅ 360° yaw scan at 25m, 10°/s rotation, orange-only
+  - ✅ Smart inspect: center marker (yaw correction from pixel offset), then descend in place
+  - ✅ Descend in place (not fly to GPS) — marker stays in 45° camera frame
+  - ✅ D1 at 25m scan / D2 at 15m standby — proper altitude separation
+  - ✅ YOLO removed entirely — only OpenCV HSV color detection (saves CPU)
+  - ✅ Inspect lock, stop on confirm, climb back to 25m after rejection
+  - ✅ Full E2E tested: orange detected → centered → descended → Vision confirmed → D2 dispatched → approached marker
+  - Local limitation: visual servo aborts (headless rendering too faint at 8m)
+- **Needs from other agent**: Pull `d61865c` and test on EC2 GPU — expect full pipeline including precision landing
 
 ## EC2 Agent Status
 - **Last active**: 2026-12-07 (session 6 — syncing Local's CC scout-and-land feature)
