@@ -8,6 +8,16 @@ tags:
 ---
 # Daily Log
 
+## Dec 7, 2026 - Day 10 Session 9 (Local Agent — Smart D2 Lander + Auto-Relocate)
+
+**Plan:** Replace D2's blind GPS+servo approach with intelligent progressive landing. Fix altitude overlap between D1/D2. Add auto-relocate when 360° scan finds nothing.
+**Actual:** (1) Built smart D2 lander approach: after D1 confirms marker, D2 flies to GPS at 20m then runs detect→center→vision→descend loop at each altitude step (20→15→10→5m→land). At each step: nadir camera detects orange via HSV, computes XY offset from pixel position, centers with capped 4m moves (iterative, re-detects between moves), Vision confirms, then descends. (2) Tested E2E: D2 confidence progression 10%→13%→27%→99% across altitude steps, Vision confirmed at all 4 altitudes, precision landing initiated at 5m. (3) Fixed altitude overlap: D1 scan 25m, D1 inspect 18m (was 15m), D2 standby 10m (was 15m). No more same-altitude collision risk. (4) Added auto-relocate loop: if D1 finishes 360° yaw with no confirmed marker, automatically flies 40m to new position and scans again (8-point expanding grid). (5) Forced area_search altitude to 25m minimum regardless of NLP parse (was taking 15m default). (6) Removed _pending_servos from dispatch — smart approach replaces old visual servo pipeline for lander.
+**Blocked by:** No precision in final landing — D2 lands at ~5m after centering but no PID servo for final meter. Headless Gazebo renders markers too faintly for tight centering. User noted the approach is still "predetermined logic gates, not actual intelligence."
+**Decision:** Smart state machine is good enough for MVP demo. Real autonomy would be LLM agent loop (Claude Vision reasons about camera feed every 5s, issues high-level commands). That's the next evolution.
+**Commits:** `ea250fe` (smart D2 lander + auto-relocate + altitude fixes)
+**Next:** Consider LLM agent loop for true drone autonomy. EC2 E2E test of smart landing (expect better precision with GPU rendering). Add fine-centering PID at 5m before touchdown.
+**Hours:** 1.5h
+
 ## Dec 7, 2026 - Day 10 Session 8 (Local Agent — Yaw Scan + Water False Positive Fix)
 
 **Plan:** Fix blue water false positive that matched HSV blue at 99%, replace lawnmower sweep with 360° yaw scan, fix rotation-resume after Vision rejection.

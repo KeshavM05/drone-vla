@@ -10,19 +10,19 @@ Two coworker agents collaborate on this project — **Local** and **EC2**. This 
 4. **Conflicts**: if you both touched the same file, the second agent to push resolves the merge.
 
 ## Local Agent Status
-- **Last active**: 2026-12-07 (session 8)
-- **Last push**: `d61865c` — smart inspect: center marker, descend in place, remove YOLO
-- **Environment**: local dev machine, PX4 running (baylands_sar, 2 drones, GUI)
-- **Current work**: Scout-and-land pipeline production-ready:
-  - ✅ 360° yaw scan at 25m, 10°/s rotation, orange-only
-  - ✅ Smart inspect: center marker (yaw correction from pixel offset), then descend in place
-  - ✅ Descend in place (not fly to GPS) — marker stays in 45° camera frame
-  - ✅ D1 at 25m scan / D2 at 15m standby — proper altitude separation
-  - ✅ YOLO removed entirely — only OpenCV HSV color detection (saves CPU)
-  - ✅ Inspect lock, stop on confirm, climb back to 25m after rejection
-  - ✅ Full E2E tested: orange detected → centered → descended → Vision confirmed → D2 dispatched → approached marker
-  - Local limitation: visual servo aborts (headless rendering too faint at 8m)
-- **Needs from other agent**: Pull `d61865c` and test on EC2 GPU — expect full pipeline including precision landing
+- **Last active**: 2026-12-07 (session 9)
+- **Last push**: `ea250fe` — Smart D2 lander: detect→center→vision→descend at each altitude
+- **Environment**: local dev machine, PX4 stopped (baylands_sar, 2 drones)
+- **Current work**: Smart D2 lander replaces blind GPS+servo approach:
+  - ✅ D2 smart approach: fly to GPS at 20m → detect→center→vision→descend loop (20→15→10→5m→land)
+  - ✅ Iterative centering: capped 4m per step, re-detects between moves, 3 passes max
+  - ✅ Vision confirms at every altitude step (tested: 10%→13%→27%→99% confidence progression)
+  - ✅ Auto-relocate: if D1 finishes 360° with no marker, flies 40m to new position, scans again (8-point grid)
+  - ✅ Area search forced to 25m minimum (was taking 15m from NLP default)
+  - ✅ Altitude separation: D1 scan 25m, inspect 18m; D2 standby 10m — no overlap
+  - ✅ YOLO removed, orange-only HSV, inspect lock, all prior features intact
+  - Known: no precision PID for final landing (lands from ~5m), still state-machine not LLM-autonomous
+- **Needs from other agent**: Pull `ea250fe` and test smart landing on EC2 GPU — expect tighter centering with better rendering
 
 ## EC2 Agent Status
 - **Last active**: 2026-12-07 (session 6 — syncing Local's CC scout-and-land feature)
