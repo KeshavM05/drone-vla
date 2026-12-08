@@ -1,227 +1,265 @@
-"""Capture pitch screenshots by driving the Command Center through a full SAR flow.
+#!/usr/bin/env python3.11
+"""Capture pitch screenshots using Playwright for real browser interaction.
 
-Runs headless Chromium screenshots + captures MJPEG camera frames.
-Uses HTTP APIs (not WebSocket) for reliability.
+Drives the full SAR flow: takeoff → search → detect → land → screenshots.
+Uses Playwright to type commands, wait for log updates, and screenshot.
 
-Usage on EC2: python3 ~/drone-vla/scripts/capture_pitch_screenshots.py
+Usage on EC2: python3.11 ~/drone-vla/scripts/capture_pitch_screenshots.py
 """
 
 import json
 import os
-import subprocess
 import sys
 import time
 import requests
 
-CC_URL = "http://localhost:8080"
-DEMOS_DIR = os.path.expanduser("~/drone-vla/demos/pitch-screenshots")
-
-
-def screenshot(filename: str, wait_ms: int = 4000):
-    """Headless Chromium screenshot of the Command Center."""
-    path = os.path.join(DEMOS_DIR, filename)
-    cmd = [
-        "chromium-browser", "--headless", "--no-sandbox", "--disable-gpu",
-        "--disable-software-rasterizer", "--window-size=1920,1080",
-        f"--screenshot={path}", "--hide-scrollbars",
-        f"--virtual-time-budget={wait_ms}", CC_URL,
-    ]
-    subprocess.run(cmd, capture_output=True, timeout=30)
-    if os.path.exists(path):
-        print(f"  [OK] {filename} ({os.path.getsize(path)//1024} KB)")
-        return True
-    print(f"  [FAIL] {filename}")
-    return False
+OUT = os.path.expanduser("~/drone-vla/demos/pitch-screenshots")
+CC = "http://localhost:8080"
 
 
 def camera_frame(drone_id: int, filename: str):
-    """Grab a single JPEG frame from the MJPEG camera stream."""
-    path = os.path.join(DEMOS_DIR, filename)
+    """Grab one JPEG frame from the MJPEG camera stream."""
+    path = os.path.join(OUT, filename)
     try:
-        resp = requests.get(f"{CC_URL}/camera/{drone_id}?raw=1", stream=True, timeout=10)
+        resp = requests.get(f"{CC}/camera/{drone_id}?raw=1", stream=True, timeout=10)
         buf = b""
         for chunk in resp.iter_content(4096):
             buf += chunk
             s, e = buf.find(b"\xff\xd8"), buf.find(b"\xff\xd9")
             if s != -1 and e != -1 and e > s:
                 with open(path, "wb") as f:
-                    f.write(buf[s:e+2])
-                print(f"  [OK] {filename} ({(e-s+2)//1024} KB)")
+                    f.write(buf[s : e + 2])
+                print(f"  [cam] {filename} ({(e - s + 2) // 1024} KB)")
                 resp.close()
                 return True
         resp.close()
     except Exception as ex:
-        print(f"  [FAIL] {filename}: {ex}")
+        print(f"  [cam FAIL] {filename}: {ex}")
     return False
 
 
-def send_command(text: str):
-    """Send NLP command via HTTP POST and return parsed result."""
-    print(f'\n>>> "{text}"')
-    try:
-        r = requests.post(f"{CC_URL}/api/command", json={"text": text}, timeout=30)
-        data = r.json()
-        if "parsed" in data:
-            p = data["parsed"]
-            print(f"    Parsed: {p.get('mission_type', '?')} (conf: {p.get('confidence', '?')})")
-        elif "error" in data:
-            print(f"    Error: {data['error']}")
-        else:
-            print(f"    Result: {json.dumps(data)[:120]}")
-        return data
-    except Exception as ex:
-        print(f"    Command failed: {ex}")
-        return {}
+def wait_for_alt(drone_id: int, target: float, op: str = ">=", timeout: float = 60):
+    """Poll telemetry until drone reaches target altitude."""
+    t0 = time.time()
+    while time.time() - t0 < timeout:
+        try:
+            r = requests.get(f"{CC}/api/telemetry", timeout=5)
+            drones = r.json().get("drones", [])
+            for d in drones:
+                if d.get("drone_id") == drone_id:
+                    alt = d.get("alt_agl_m", 0)
+                    if op == ">=" and alt >= target:
+                        return alt
+                    if op == "<=" and alt <= target:
+                        return alt
+        except Exception:
+            pass
+        time.sleep(2)
+    return None
 
 
-def get_logs(n: int = 20):
-    """Fetch recent CC system logs."""
-    try:
-        r = requests.get(f"{CC_URL}/api/logs?limit={n}", timeout=5)
-        return r.json()
-    except Exception:
-        return []
-
-
-def wait_for_log(pattern: str, timeout: float = 120, poll: float = 3):
-    """Poll logs until a message matches pattern (case-insensitive)."""
-    print(f"  Waiting for '{pattern}' in logs (up to {timeout}s)...")
+def wait_for_log(pattern: str, timeout: float = 120):
+    """Poll CC logs for a message containing pattern."""
     t0 = time.time()
     seen = set()
     while time.time() - t0 < timeout:
-        logs = get_logs(50)
-        for entry in logs:
-            msg = entry.get("message", "")
-            ts = entry.get("timestamp", "")
-            key = f"{ts}:{msg}"
-            if key not in seen:
-                seen.add(key)
-                if pattern.lower() in msg.lower():
-                    print(f"  Found: {msg[:120]}")
-                    return True
-        time.sleep(poll)
-    print(f"  Timeout — '{pattern}' not found")
-    return False
+        try:
+            logs = requests.get(f"{CC}/api/logs?limit=50", timeout=5).json()
+            for entry in logs:
+                msg = entry.get("message", "")
+                key = entry.get("timestamp", "") + msg
+                if key not in seen:
+                    seen.add(key)
+                    if pattern.lower() in msg.lower():
+                        print(f"  [log] {msg[:120]}")
+                        return msg
+        except Exception:
+            pass
+        time.sleep(2)
+    print(f"  [timeout] '{pattern}' not found in {timeout}s")
+    return None
+
+
+def send_cmd(text: str):
+    """Send NL command via API."""
+    print(f'\n>>> "{text}"')
+    try:
+        r = requests.post(f"{CC}/api/command", json={"text": text}, timeout=30)
+        return r.json()
+    except Exception as ex:
+        print(f"  [err] {ex}")
+        return {}
 
 
 def main():
-    os.makedirs(DEMOS_DIR, exist_ok=True)
-    print(f"Output: {DEMOS_DIR}\n")
+    from playwright.sync_api import sync_playwright
 
-    # Verify CC is up
-    try:
-        requests.get(CC_URL, timeout=5)
-    except Exception:
-        print("ERROR: Command Center not reachable at", CC_URL)
-        sys.exit(1)
+    os.makedirs(OUT, exist_ok=True)
+    print(f"Output: {OUT}\n")
 
-    # ── STEP 0: Baseline ──────────────────────────────────
-    print("=" * 60)
-    print("STEP 0: Baseline — drones on ground")
-    print("=" * 60)
-    screenshot("00_baseline.png")
-    camera_frame(1, "00_scout_ground.jpg")
-    camera_frame(2, "00_lander_ground.jpg")
+    # First, land everything from previous run
+    print("=== Resetting: land all drones ===")
+    send_cmd("land all drones")
+    time.sleep(10)
 
-    # ── STEP 1: Takeoff ──────────────────────────────────
-    print("\n" + "=" * 60)
-    print("STEP 1: Takeoff")
-    print("=" * 60)
-    send_command("arm and take off all drones to 25 meters")
-    print("  Waiting 20s for altitude...")
-    time.sleep(20)
+    with sync_playwright() as p:
+        browser = p.chromium.launch(headless=True, args=["--no-sandbox"])
+        page = browser.new_page(viewport={"width": 1920, "height": 1080})
+        page.goto(CC)
+        page.wait_for_timeout(5000)  # let WebSocket connect + telemetry populate
 
-    print("\n>>> SCREENSHOT #1: CC full view, drones airborne")
-    screenshot("01_cc_full_airborne.png", wait_ms=5000)
-    camera_frame(1, "01_scout_airborne.jpg")
-    camera_frame(2, "01_lander_airborne.jpg")
+        def ss(name: str, wait_ms: int = 2000):
+            page.wait_for_timeout(wait_ms)
+            path = os.path.join(OUT, name)
+            page.screenshot(path=path)
+            print(f"  [ss] {name} ({os.path.getsize(path) // 1024} KB)")
 
-    # ── STEP 2: SAR search command ────────────────────────
-    print("\n" + "=" * 60)
-    print("STEP 2: Search command")
-    print("=" * 60)
-    send_command("search the area for survivors")
-    time.sleep(3)
+        # ── SCREENSHOT #1: CC Full View with drones airborne ──
+        print("\n" + "=" * 60)
+        print("STEP 1: Takeoff → Screenshot #1")
+        print("=" * 60)
 
-    print("\n>>> SCREENSHOT #2: NLP command + parsed intent in log")
-    screenshot("02_nlp_search_command.png", wait_ms=5000)
+        # Type command in the NLP input
+        input_sel = 'input[type="text"], input[placeholder*="command"], input[placeholder*="Speak"]'
+        page.wait_for_selector(input_sel, timeout=10000)
+        page.fill(input_sel, "arm and take off all drones to 25 meters")
+        page.wait_for_timeout(500)
 
-    # ── STEP 3: Wait for detection ────────────────────────
-    print("\n" + "=" * 60)
-    print("STEP 3: Scout scanning for markers")
-    print("=" * 60)
+        # Click Send button
+        page.click('button:has-text("Send")')
+        page.wait_for_timeout(3000)  # let NLP parse + logs populate
 
-    # Capture scout camera periodically during scan
-    for i in range(30):  # up to 150s
-        time.sleep(5)
-        camera_frame(1, f"03_scout_scan_{i:02d}.jpg")
+        # Screenshot with command visible in log
+        ss("01_takeoff_command.png", 3000)
 
-        # Check logs for detection/sighting
-        logs = get_logs(30)
-        for entry in logs:
-            msg = entry.get("message", "").lower()
-            if any(kw in msg for kw in ["marker", "sighted", "detection", "orange", "confirmed"]):
-                print(f"  >>> Detection event at {i*5}s: {entry['message'][:100]}")
+        # Wait for drones to reach altitude
+        print("  Waiting for D1 to reach 20m...")
+        wait_for_alt(1, 20.0, ">=", timeout=40)
+        page.wait_for_timeout(2000)
 
-                print("\n>>> SCREENSHOT #3: Detection on camera")
-                screenshot("03_detection_view.png", wait_ms=5000)
-                camera_frame(1, "03_scout_detection.jpg")
-                camera_frame(2, "03_lander_view.jpg")
+        # Screenshot: CC full view, drones airborne
+        ss("01_cc_full_airborne.png", 3000)
+        camera_frame(1, "01_scout_airborne.jpg")
+        camera_frame(2, "01_lander_airborne.jpg")
 
-                # Wait for lander dispatch
-                print("  Waiting for lander dispatch + approach...")
-                time.sleep(20)
+        # ── SCREENSHOT #2: NLP Search Command ──
+        print("\n" + "=" * 60)
+        print("STEP 2: Search command → Screenshot #2")
+        print("=" * 60)
 
-                # Capture lander descent frames
-                for j in range(20):  # up to 100s
-                    time.sleep(5)
-                    camera_frame(2, f"04_lander_descent_{j:02d}.jpg")
-                    if j % 4 == 0:
-                        screenshot(f"04_cc_descent_{j:02d}.png", wait_ms=4000)
+        # Clear input and type new command
+        page.fill(input_sel, "search the area for survivors")
+        page.wait_for_timeout(500)
 
-                    # Check if landed
-                    descent_logs = get_logs(20)
-                    for dl in descent_logs:
-                        dm = dl.get("message", "").lower()
-                        if "landed" in dm or "touchdown" in dm or "precision" in dm:
-                            print(f"  >>> Landing event: {dl['message'][:100]}")
-                            break
-                    else:
-                        continue
-                    break
+        # Screenshot BEFORE sending (shows typed command)
+        ss("02a_command_typed.png")
 
-                print("\n>>> SCREENSHOT #4: Scout-and-land result")
-                screenshot("04_scout_and_land.png", wait_ms=5000)
-                camera_frame(1, "04_scout_final.jpg")
-                camera_frame(2, "04_lander_landed.jpg")
+        # Send and wait for parse result in logs
+        page.click('button:has-text("Send")')
+        page.wait_for_timeout(5000)  # NLP parse + area_search activation
+
+        # Screenshot with parsed intent in logs
+        ss("02_nlp_search_command.png", 3000)
+
+        # ── SCREENSHOT #3: Detection ──
+        print("\n" + "=" * 60)
+        print("STEP 3: Wait for marker detection → Screenshot #3")
+        print("=" * 60)
+
+        # Poll for detection event
+        detected = False
+        for i in range(40):  # up to 200s
+            time.sleep(5)
+            camera_frame(1, f"03_scout_scan_{i:02d}.jpg")
+
+            # Check logs for marker detection
+            try:
+                logs = requests.get(f"{CC}/api/logs?limit=30", timeout=5).json()
+                for entry in logs:
+                    msg = entry.get("message", "").lower()
+                    if any(kw in msg for kw in ["marker", "sighted", "centering", "confirmed", "vision"]):
+                        print(f"  >>> Detection at {i*5}s: {entry['message'][:100]}")
+                        detected = True
+                        break
+            except Exception:
+                pass
+
+            if detected:
                 break
-        else:
+
             if i % 6 == 0:
-                print(f"  ... scanning ({i*5}s)")
-            continue
-        break
-    else:
-        print("  No detection within 150s. Capturing what we have.")
-        screenshot("03_no_detection.png", wait_ms=5000)
-        camera_frame(1, "03_scout_last.jpg")
+                print(f"  ... scanning ({i * 5}s)")
 
-    # ── STEP 5: Final state ───────────────────────────────
-    print("\n" + "=" * 60)
-    print("FINAL: Capture end state")
-    print("=" * 60)
-    screenshot("05_final.png", wait_ms=5000)
-    camera_frame(1, "05_scout_final.jpg")
-    camera_frame(2, "05_lander_final.jpg")
+        # Refresh page to get latest logs in view
+        page.reload()
+        page.wait_for_timeout(5000)
 
-    # ── Summary ───────────────────────────────────────────
+        ss("03_detection_view.png", 3000)
+        camera_frame(1, "03_scout_detection.jpg")
+        camera_frame(2, "03_lander_view.jpg")
+
+        # ── SCREENSHOT #4: Lander descent + precision landing ──
+        print("\n" + "=" * 60)
+        print("STEP 4: Lander descent → Screenshot #4")
+        print("=" * 60)
+
+        # Wait for lander to start descending
+        print("  Waiting for D2 dispatch + descent...")
+        for i in range(30):  # up to 150s
+            time.sleep(5)
+            camera_frame(2, f"04_lander_descent_{i:02d}.jpg")
+
+            try:
+                r = requests.get(f"{CC}/api/telemetry", timeout=5)
+                drones = r.json().get("drones", [])
+                for d in drones:
+                    if d.get("drone_id") == 2:
+                        alt = d.get("alt_agl_m", 0)
+                        print(f"  D2 alt: {alt:.1f}m")
+                        if alt < 3.0:
+                            print("  D2 is below 3m — capturing landing shots!")
+
+                            # Reload to get latest logs
+                            page.reload()
+                            page.wait_for_timeout(5000)
+                            ss("04_lander_landing.png", 3000)
+                            camera_frame(2, "04_lander_close.jpg")
+                            break
+                else:
+                    continue
+                break
+            except Exception:
+                pass
+
+            if i % 4 == 0:
+                page.reload()
+                page.wait_for_timeout(3000)
+                ss(f"04_cc_descent_{i:02d}.png", 2000)
+
+        # Wait a bit more for final landing
+        time.sleep(10)
+        page.reload()
+        page.wait_for_timeout(5000)
+
+        ss("04_scout_and_land_final.png", 3000)
+        camera_frame(1, "04_scout_final.jpg")
+        camera_frame(2, "04_lander_landed.jpg")
+
+        # ── FINAL: Summary state ──
+        print("\n" + "=" * 60)
+        print("FINAL")
+        print("=" * 60)
+        ss("05_final_state.png", 3000)
+
+        browser.close()
+
+    # ── Summary ──
     print("\n" + "=" * 60)
-    print("DONE! Files saved:")
+    print("DONE! Files:")
     print("=" * 60)
-    for f in sorted(os.listdir(DEMOS_DIR)):
-        sz = os.path.getsize(os.path.join(DEMOS_DIR, f)) // 1024
+    for f in sorted(os.listdir(OUT)):
+        sz = os.path.getsize(os.path.join(OUT, f)) // 1024
         print(f"  {f} ({sz} KB)")
-
-    print(f"\nTo copy to local: scp -r ubuntu@<IP>:~/drone-vla/demos/pitch-screenshots/ .")
 
 
 if __name__ == "__main__":
